@@ -40,6 +40,11 @@ static const char *opts_off_on[LANG_COUNT][2] = {
 	[LANG_PL] = {"WYŁ.", "WŁ."},
 };
 
+static void toggle_performance(menu_t *menu, int data) {
+	(void)menu;
+	wiiu_setting_set_performance(data);
+}
+
 static void toggle_screen_mode(menu_t *menu, int data) {
 	(void)menu;
 	wiiu_setting_set_screen_mode(data);
@@ -99,6 +104,8 @@ void wiiu_page_display_init(menu_t *menu) {
 	menu_page_t *page = menu_push(menu, i18n(STR_DISPLAY), NULL);
 	setup_options_page(page);
 
+	menu_page_add_toggle(page, wiiu_settings.performance != 0, i18n(STR_PERFORMANCE_MODE),
+		OPTS(opts_off_on), len(opts_off_on[0]), toggle_performance);
 	menu_page_add_toggle(page, wiiu_settings.screen_mode, i18n(STR_SCREEN_MODE),
 		OPTS(opts_screen_modes), len(opts_screen_modes[0]), toggle_screen_mode);
 	menu_page_add_toggle(page, wiiu_settings.resolution, i18n(STR_RENDER_RESOLUTION),

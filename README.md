@@ -104,6 +104,20 @@ are unchanged):
 640×360 has 2.56× more pixels than 400×225, and 800×450 has 4× more, so the
 higher settings are a deliberate quality/FPS trade-off on the Espresso.
 
+### Performance mode
+
+`PERFORMANCE MODE` (`OFF` / `ON`, first entry on the `DISPLAY` page) is a
+TV-only preset. When enabled it forces the full frame onto the TV, turns the
+GamePad screen off and removes all second-screen work: no GamePad streaming
+textures are allocated, no clean-scene snapshot is copied and no mirror copy is
+made. The GamePad can still be used as a controller (sticks, buttons, gyro and
+rumble). Performance mode does not lower the resolution or details; the saved
+`SCREEN MODE` is left untouched and comes back when the preset is switched off.
+
+Even outside performance mode, the clean-scene copy is only made in `CLEAN TV`
+/ `CLEAN PAD`, and a mirrored second FULL output is fed directly from the
+locked primary buffer instead of first copying the whole frame.
+
 ### Gyro steering
 
 In pause (`GYRO`) and in the main menu (`OPTIONS > GYRO`):
@@ -157,12 +171,12 @@ without a restart. English is active by default.
 
 ### Saves and migration
 
-- WIIUpout settings (screens, resolution, details, gyro, language, vibration)
-  live in a separate `wiiu_settings.dat`; the progress and records file
-  `save.dat` keeps its old layout. `wiiu_settings.dat` is format version 3;
-  version 1 and 2 files are migrated on first launch without losing settings
-  (for version 1 the language becomes `ENGLISH`; vibration is `OFF` in both
-  cases).
+- WIIUpout settings (screens, resolution, details, gyro, language, vibration,
+  performance mode) live in a separate `wiiu_settings.dat`; the progress and
+  records file `save.dat` keeps its old layout. `wiiu_settings.dat` is format
+  version 4; version 1, 2 and 3 files are migrated on first launch without
+  losing settings (for version 1 the language becomes `ENGLISH`; vibration is
+  `OFF` in v1/v2; performance mode is `OFF` in all migrated files).
 - New save folder: `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logical
   `sd:/wiiu/apps/WIIUpout/saves/`).
 - On first launch, files from the old
@@ -190,9 +204,20 @@ for Wii U:
 In `render_software.c`:
 
 - Flat triangles with an opaque vertex colour have a fast path with integer
-  colour modulation and blending.
-- Triangles entirely outside the clip-space planes are rejected before the
-  perspective divide and sorting.
+  colour modulation and blending. Its pixel loop is specialized for depth
+  test/write and blend mode combinations, so those state checks are not
+  repeated per pixel.
+- Depth is a 16-bit fixed-point buffer cleared with `memset`; the fast path
+  interpolates depth as 16.15 integer fixed point and never touches floats for
+  the depth test.
+- Perspective-correct UV uses a fast reciprocal (bit-trick seed plus two
+  Newton-Raphson steps) instead of a full `fdiv` per visible pixel. Exact
+  `q == 1` stays exactly 1 so pixel-aligned 2D textures do not shift.
+- 2D HUD/menu sprites use an affine fast path with no depth or reciprocal.
+- Triangles whose vertices are all in front of the near plane skip the
+  `clip_near()` copy; triangles entirely outside the clip-space planes are
+  rejected before the perspective divide and sorting.
+- The sorting key is precomputed per triangle.
 - The draw distance (`far_plane`) is configurable at runtime through `DETAILS`.
 - Long end-credits headers are scaled down automatically to fit the buffer.
 
@@ -335,7 +360,12 @@ A detailed, illustrated list is on the [project site](https://multicolor-rgb.git
   `GX2SwapScanBuffers()` per frame.
 - **Renderer and video options**: streamed software renderer, vsync off,
   runtime resolution (320×180 … 800×450), DETAILS LOW/MEDIUM/HIGH, renderer
-  fast paths and clip-space culling.
+  fast paths and clip-space culling; specialized flat-span loops, 16-bit
+  fixed-point depth, fast reciprocal and affine 2D blits.
+- **Performance mode and second-screen overhead**: TV-only preset that skips
+  GamePad textures, clean-frame snapshots and mirror copies; clean snapshots
+  are only taken in CLEAN modes and mirrored output reads the locked buffer
+  directly.
 - **Gyro steering**: OFF / HYBRID / GYRO ONLY, sensitivity, axis inversion,
   recenter on L3.
 - **GamePad rumble**: optional vibration for impacts, collisions, weapons and
@@ -343,8 +373,8 @@ A detailed, illustrated list is on the [project site](https://multicolor-rgb.git
 - **Polish localisation**: EN/PL string table, `font_pl.h` glyph atlas,
   translated menus, HUD, title screen and options pages.
 - **New options and pause pages**: LANGUAGE, DISPLAY, GYRO, VIBRATION.
-- **Settings and saves**: `wiiu_settings.dat` v3 with v1/v2 migration, new save
-  folder and one-time copy of old saves.
+- **Settings and saves**: `wiiu_settings.dat` v4 with v1/v2/v3 migration, new
+  save folder and one-time copy of old saves.
 - **Title screen and intro**: custom WIIUpout title art; MPEG intro skipped on
   Wii U because `pl_mpeg` was unstable on Espresso.
 - **Build, packaging and tools**: top-level `Makefile`, `wuhbtool` WUHB

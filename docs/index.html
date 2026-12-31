@@ -291,6 +291,8 @@
             <li><code>render_software</code> is streamed as a GX2 texture; CPU buffer is flushed with <code>DCFlushRange()</code> before presentation; vsync is off so slow frames are not quantised to 30/20/15 fps.</li>
             <li>Internal render resolution: 320×180, 400×225 (default), 480×270, 640×360, 800×450. HUD and menus stay in a logical 400×225 layout and scale proportionally.</li>
             <li>DETAILS: HIGH (full), MEDIUM (shorter draw distance, half the particles), LOW (shorter draw distance, no particles, no ship shadows). Physics, AI and weapons are unaffected.</li>
+            <li>PERFORMANCE MODE: TV-only preset with no GamePad output, GamePad streaming textures, clean-frame snapshot or mirror copy; the GamePad still works as a controller and resolution/details are unchanged.</li>
+            <li>Renderer: specialized flat-span loops, 16-bit fixed-point depth, fast reciprocal and affine 2D blits; clean snapshots are only copied in CLEAN modes and mirrored output reads the locked buffer directly.</li>
             <li>Renderer fast paths: flat opaque triangles, clip-space culling before perspective divide, configurable far plane and auto-shrinking end-credit headers.</li>
             <li>16:9 letterbox / pillarbox on every output.</li>
           </ul>
@@ -328,8 +330,8 @@
         <article class="change">
           <h3>Saves &amp; settings migration</h3>
           <ul>
-            <li>Port settings go into a separate <code>wiiu_settings.dat</code> (format version 3); <code>save.dat</code> keeps its old layout.</li>
-            <li>Version 1 and 2 settings files are migrated on first launch: language defaults to ENGLISH, vibration to OFF.</li>
+            <li>Port settings go into a separate <code>wiiu_settings.dat</code> (format version 4); <code>save.dat</code> keeps its old layout.</li>
+            <li>Version 1–3 settings files are migrated on first launch: language defaults to ENGLISH (v1), vibration to OFF (v1/v2) and performance mode to OFF.</li>
             <li>New save folder <code>sd:/wiiu/apps/WIIUpout/saves/</code>; old <code>/wiiu/apps/wipeout/saves/</code> files are copied once if missing.</li>
           </ul>
         </article>

@@ -88,6 +88,7 @@ static int render_width = WIIU_BASE_WIDTH;
 static int render_height = WIIU_BASE_HEIGHT;
 static int current_resolution = WIIU_RES_400X225;
 static bool resolution_pending = false;
+static bool performance_pending = false;
 
 // One locked streaming texture is the software renderer target. The other
 // output (when active) is fed with SDL_UpdateTexture from a CPU copy.
@@ -99,8 +100,6 @@ static wiiu_target_t *primary_target = NULL;
 static rgba_t fallback_pixels[WIIU_MAX_WIDTH * WIIU_MAX_HEIGHT]
 	__attribute__((aligned(32)));
 static rgba_t clean_pixels[WIIU_MAX_WIDTH * WIIU_MAX_HEIGHT]
-	__attribute__((aligned(32)));
-static rgba_t full_pixels[WIIU_MAX_WIDTH * WIIU_MAX_HEIGHT]
 	__attribute__((aligned(32)));
 
 static bool frame_has_clean = false;
@@ -187,7 +186,8 @@ bool wiiu_shadows_enabled(void) {
 }
 
 // v1, v2 and v3 share the same 20-byte layout (v2/v3 reuse reserved bytes).
-_Static_assert(sizeof(wiiu_settings_t) == 20, "wiiu_settings_t layout changed");
+_Static_assert(sizeof(wiiu_settings_v3_t) == 20, "wiiu_settings_v3_t layout changed");
+_Static_assert(sizeof(wiiu_settings_t) == 24, "wiiu_settings_t layout changed");
 
 static void settings_set_defaults(void) {
 	memset(&wiiu_settings, 0, sizeof(wiiu_settings));
@@ -202,18 +202,30 @@ static void settings_set_defaults(void) {
 	wiiu_settings.gyro_invert = 0;
 	wiiu_settings.language = LANG_EN;
 	wiiu_settings.vibration = 0;
+	wiiu_settings.performance = 0;
+}
+
+static bool settings_base_fields_valid(
+	uint8_t screen_mode, uint8_t resolution, uint8_t detail,
+	uint8_t gyro_mode, uint8_t gyro_sensitivity, uint8_t gyro_invert
+) {
+	return screen_mode < WIIU_SCREEN_MODE_COUNT &&
+		resolution < WIIU_RES_COUNT &&
+		detail < WIIU_DETAIL_COUNT &&
+		gyro_mode < WIIU_GYRO_MODE_COUNT &&
+		gyro_sensitivity < WIIU_GYRO_SENSITIVITY_COUNT &&
+		gyro_invert <= 1;
 }
 
 static bool settings_fields_valid(const wiiu_settings_t *s) {
 	return s->magic == WIIU_SETTINGS_MAGIC &&
+		s->version == WIIU_SETTINGS_VERSION &&
 		s->size == sizeof(wiiu_settings_t) &&
-		s->screen_mode < WIIU_SCREEN_MODE_COUNT &&
-		s->resolution < WIIU_RES_COUNT &&
-		s->detail < WIIU_DETAIL_COUNT &&
-		s->gyro_mode < WIIU_GYRO_MODE_COUNT &&
-		s->gyro_sensitivity < WIIU_GYRO_SENSITIVITY_COUNT &&
-		s->gyro_invert <= 1 &&
-		s->vibration <= 1;
+		settings_base_fields_valid(s->screen_mode, s->resolution, s->detail,
+			s->gyro_mode, s->gyro_sensitivity, s->gyro_invert) &&
+		s->language < LANG_COUNT &&
+		s->vibration <= 1 &&
+		s->performance <= 1;
 }
 
 
@@ -332,34 +344,53 @@ void wiiu_settings_load(void) {
 		if (length == sizeof(wiiu_settings_t)) {
 			wiiu_settings_t loaded;
 			memcpy(&loaded, bytes, sizeof(loaded));
-			if (settings_fields_valid(&loaded) &&
-				(loaded.version == WIIU_SETTINGS_VERSION_V1 ||
-				 loaded.version == WIIU_SETTINGS_VERSION_V2 ||
-				 loaded.version == WIIU_SETTINGS_VERSION)) {
-				bool migrated = false;
-
-				// v1 stored zero in what is now the language byte; keep the
-				// old settings and migrate them with English selected.
-				if (loaded.version == WIIU_SETTINGS_VERSION_V1 || loaded.language >= LANG_COUNT) {
-					loaded.language = LANG_EN;
-					migrated = true;
-				}
-				// v1/v2 used the last byte as reserved (always 0); vibration
-				// was introduced in v3 and defaults to OFF.
-				if (loaded.version < WIIU_SETTINGS_VERSION) {
-					loaded.vibration = 0;
-					loaded.version = WIIU_SETTINGS_VERSION;
-					migrated = true;
-				}
-
+			if (settings_fields_valid(&loaded)) {
 				wiiu_settings = loaded;
-				if (migrated) {
-					wiiu_settings_save();
-					printf("settings: migrated wiiu settings to v3 (vibration OFF)\n");
-				}
 			}
 			else {
 				printf("settings: invalid wiiu settings, using defaults\n");
+			}
+		}
+		else if (length == sizeof(wiiu_settings_v3_t)) {
+			// v1-v3 files have the old 20-byte layout. Migrate them to v4;
+			// performance mode was introduced in v4 and defaults to OFF.
+			wiiu_settings_v3_t old;
+			memcpy(&old, bytes, sizeof(old));
+			if (old.magic == WIIU_SETTINGS_MAGIC &&
+				old.size == sizeof(wiiu_settings_v3_t) &&
+				(old.version == WIIU_SETTINGS_VERSION_V1 ||
+				 old.version == WIIU_SETTINGS_VERSION_V2 ||
+				 old.version == WIIU_SETTINGS_VERSION_V3) &&
+				settings_base_fields_valid(old.screen_mode, old.resolution, old.detail,
+					old.gyro_mode, old.gyro_sensitivity, old.gyro_invert) &&
+				old.vibration <= 1) {
+				wiiu_settings_t upgraded;
+				memset(&upgraded, 0, sizeof(upgraded));
+				upgraded.magic = WIIU_SETTINGS_MAGIC;
+				upgraded.version = WIIU_SETTINGS_VERSION;
+				upgraded.size = sizeof(upgraded);
+				upgraded.screen_mode = old.screen_mode;
+				upgraded.resolution = old.resolution;
+				upgraded.detail = old.detail;
+				upgraded.gyro_mode = old.gyro_mode;
+				upgraded.gyro_sensitivity = old.gyro_sensitivity;
+				upgraded.gyro_invert = old.gyro_invert;
+				upgraded.language = old.language;
+				// v1 stored zero in what is now the language byte; keep the
+				// old settings and migrate them with English selected.
+				if (old.version == WIIU_SETTINGS_VERSION_V1 || upgraded.language >= LANG_COUNT) {
+					upgraded.language = LANG_EN;
+				}
+				// v1/v2 used the last byte as reserved (always 0); vibration
+				// was introduced in v3 and defaults to OFF.
+				upgraded.vibration = (old.version == WIIU_SETTINGS_VERSION_V3) ? old.vibration : 0;
+				upgraded.performance = 0;
+				wiiu_settings = upgraded;
+				wiiu_settings_save();
+				printf("settings: migrated wiiu settings to v4 (performance OFF)\n");
+			}
+			else {
+				printf("settings: invalid legacy wiiu settings, using defaults\n");
 			}
 		}
 		else {
@@ -374,10 +405,10 @@ void wiiu_settings_load(void) {
 	vec2i_t size = wiiu_resolution_size(current_resolution);
 	render_width = size.x;
 	render_height = size.y;
-	printf("settings: screen %u, resolution %dx%d, detail %u, gyro %u, vibration %u\n",
+	printf("settings: screen %u, resolution %dx%d, detail %u, gyro %u, vibration %u, performance %u\n",
 		(unsigned)wiiu_settings.screen_mode, render_width, render_height,
 		(unsigned)wiiu_settings.detail, (unsigned)wiiu_settings.gyro_mode,
-		(unsigned)wiiu_settings.vibration);
+		(unsigned)wiiu_settings.vibration, (unsigned)wiiu_settings.performance);
 }
 
 static void apply_screen_outputs(void);
@@ -457,6 +488,17 @@ void wiiu_setting_set_vibration(int enabled) {
 		// Short confirmation pulse when the player turns vibration on.
 		platform_rumble(0.55f, 0.18f);
 	}
+}
+
+void wiiu_setting_set_performance(int enabled) {
+	enabled = enabled ? 1 : 0;
+	if (wiiu_settings.performance == enabled) {
+		return;
+	}
+	wiiu_settings.performance = (uint8_t)enabled;
+	performance_pending = true;
+	wiiu_settings_save();
+	apply_screen_outputs();
 }
 
 
@@ -707,7 +749,10 @@ static bool recreate_source_textures(int width, int height) {
 			goto fail;
 		}
 	}
-	if (pad_available) {
+	// Performance mode is TV-only: the GamePad target keeps its window (so the
+	// mode can be switched off at runtime) but needs no streaming textures.
+	bool pad_textures_needed = pad_available && !wiiu_settings.performance;
+	if (pad_textures_needed) {
 		pad_full = create_stream_texture(pad_target.renderer, width, height);
 		pad_clean = create_stream_texture(pad_target.renderer, width, height);
 		if (!pad_full || !pad_clean) {
@@ -796,8 +841,9 @@ static void platform_video_init(void) {
 
 	video_ready = true;
 	apply_screen_outputs();
-	printf("video: render resolution %dx%d, screen mode %u\n",
-		render_width, render_height, (unsigned)wiiu_settings.screen_mode);
+	printf("video: render resolution %dx%d, screen mode %u, performance %u\n",
+		render_width, render_height, (unsigned)wiiu_settings.screen_mode,
+		(unsigned)wiiu_settings.performance);
 
 	SDL_SetRenderDrawColor(tv_target.renderer, 0, 0, 0, 255);
 	SDL_RenderClear(tv_target.renderer);
@@ -821,6 +867,13 @@ static void get_output_kinds(output_kind_t *tv_kind, output_kind_t *pad_kind) {
 	*pad_kind = OUTPUT_OFF;
 
 	if (!tv_available && !pad_available) {
+		return;
+	}
+	// Performance mode is a TV-only preset: full frame on TV, no GamePad
+	// output at all, regardless of the saved screen mode.
+	if (wiiu_settings.performance && tv_available) {
+		*tv_kind = OUTPUT_FULL;
+		*pad_kind = OUTPUT_OFF;
 		return;
 	}
 	if (!pad_available) {
@@ -876,6 +929,9 @@ static void apply_screen_outputs(void) {
 }
 
 static wiiu_target_t *select_primary_target(void) {
+	if (wiiu_settings.performance && tv_available) {
+		return &tv_target;
+	}
 	if (!pad_available) {
 		return &tv_target;
 	}
@@ -924,9 +980,29 @@ static void apply_pending_resolution(void) {
 	printf("video: render resolution changed to %dx%d\n", render_width, render_height);
 }
 
+static void apply_pending_performance(void) {
+	if (!performance_pending) {
+		return;
+	}
+	performance_pending = false;
+	if (!video_ready) {
+		return;
+	}
+	// Recreate (or free) the GamePad streaming textures for the new mode.
+	// This runs at the start of a frame, before any texture is locked.
+	if (!recreate_source_textures(render_width, render_height)) {
+		wiiu_settings.performance = wiiu_settings.performance ? 0 : 1;
+		printf("video: performance mode change failed, keeping performance %u\n",
+			(unsigned)wiiu_settings.performance);
+		wiiu_settings_save();
+		apply_screen_outputs();
+	}
+}
+
 static void platform_prepare_frame(void) {
 	rumble_tick();
 	apply_pending_resolution();
+	apply_pending_performance();
 
 	frame_has_clean = false;
 	frame_overlay_active = false;
@@ -949,8 +1025,25 @@ static void platform_prepare_frame(void) {
 	}
 }
 
+static bool clean_output_enabled(void) {
+	if (!video_ready || !screenbuffer_locked || wiiu_settings.performance) {
+		return false;
+	}
+	switch (wiiu_settings.screen_mode) {
+		case WIIU_SCREEN_CLEAN_TV:
+			return tv_available;
+		case WIIU_SCREEN_CLEAN_PAD:
+			return pad_available;
+		default:
+			return false;
+	}
+}
+
 void platform_capture_clean_frame(void) {
-	if (!screenbuffer_pixels || !screenbuffer_locked) {
+	// Only CLEAN TV / CLEAN PAD need a snapshot of the 3D pass. In particular
+	// TV-only and performance mode must not pay for a full-frame copy that is
+	// never presented.
+	if (!clean_output_enabled()) {
 		frame_has_clean = false;
 		return;
 	}
@@ -966,15 +1059,6 @@ void platform_capture_clean_frame(void) {
 
 void platform_set_overlay_active(bool active) {
 	frame_overlay_active = active;
-}
-
-static void copy_locked_frame_to_full_buffer(void) {
-	const uint8_t *src = (const uint8_t *)screenbuffer_pixels;
-	const size_t row_bytes = (size_t)render_width * sizeof(rgba_t);
-	uint8_t *dst = (uint8_t *)full_pixels;
-	for (int y = 0; y < render_height; y++) {
-		memcpy(dst + (size_t)y * row_bytes, src + (size_t)y * (size_t)screenbuffer_pitch, row_bytes);
-	}
 }
 
 static void present_target(wiiu_target_t *target, output_kind_t kind) {
@@ -1043,27 +1127,31 @@ static void platform_end_frame(void) {
 		secondary_kind = pad_kind;
 	}
 
-	if (secondary_kind == OUTPUT_FULL) {
-		copy_locked_frame_to_full_buffer();
-	}
-
 	if (screenbuffer_locked) {
 		// Make CPU writes visible to the GX2 texture fetch before presenting.
 		DCFlushRange(screenbuffer_pixels, (uint32_t)screenbuffer_pitch * (uint32_t)render_height);
+
+		// Feed a second FULL output directly from the locked primary buffer
+		// before unlocking it. This avoids an extra full-frame memcpy into a
+		// staging buffer (previously copy_locked_frame_to_full_buffer()).
+		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
+			SDL_UpdateTexture(secondary->full_texture, NULL, screenbuffer_pixels, screenbuffer_pitch);
+		}
+
 		SDL_UnlockTexture(primary_target->full_texture);
 		screenbuffer_locked = false;
 	}
 	else {
 		SDL_UpdateTexture(primary_target->full_texture, NULL, fallback_pixels,
 			render_width * (int)sizeof(rgba_t));
+		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
+			SDL_UpdateTexture(secondary->full_texture, NULL, fallback_pixels,
+				render_width * (int)sizeof(rgba_t));
+		}
 	}
 
-	if (secondary && secondary_kind == OUTPUT_CLEAN) {
+	if (secondary && secondary_kind == OUTPUT_CLEAN && secondary->clean_texture) {
 		SDL_UpdateTexture(secondary->clean_texture, NULL, clean_pixels,
-			render_width * (int)sizeof(rgba_t));
-	}
-	else if (secondary && secondary_kind == OUTPUT_FULL) {
-		SDL_UpdateTexture(secondary->full_texture, NULL, full_pixels,
 			render_width * (int)sizeof(rgba_t));
 	}
 

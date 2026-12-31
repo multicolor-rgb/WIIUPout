@@ -25,6 +25,7 @@ typedef struct {
 typedef struct {
 	render_texture_t *texture;
 	clip_vert_t verts[3];
+	float sort_z;
 } clip_tris_t;
 
 static void draw_tris(clip_tris_t t);
@@ -35,8 +36,14 @@ static int32_t screen_pitch;
 static int32_t screen_ppr;
 static vec2i_t screen_size;
 static float far_plane = RENDER_FADEOUT_FAR;
-static float *depth_buffer;
+// 16-bit fixed-point depth (0 = near, 0xFFFF = cleared/far). Compared with
+// the old float buffer this halves depth memory traffic and turns the
+// per-pixel depth test/write in the fast path into integer operations.
+// The fast path interpolates it as 16.15 fixed point in a uint32_t.
+static uint16_t *depth_buffer;
 static uint32_t depth_buffer_len;
+
+static bool view_2d = false;
 
 static render_blend_mode_t blend_mode = RENDER_BLEND_NORMAL;
 static bool depth_write_enabled = true;
@@ -103,7 +110,7 @@ void render_set_screen_size(vec2i_t size) {
 		// in bump memory. Maybe use a fixed allocation with maximum size
 		// instead?
 		// Since this whole renderer is only a toy we just malloc() for now.
-		float *resized = realloc(depth_buffer, pixel_count * sizeof(float));
+		uint16_t *resized = realloc(depth_buffer, pixel_count * sizeof(uint16_t));
 		error_if(resized == NULL, "Failed to allocate depth buffer");
 		depth_buffer = resized;
 		depth_buffer_len = pixel_count;
@@ -137,9 +144,7 @@ void render_frame_prepare(void) {
 		screen_buffer[i] = clear_color;
 	}
 
-	for (uint32_t i = 0; i < depth_buffer_len; i++) {
-		depth_buffer[i] = 1.0f;
-	}
+	memset(depth_buffer, 0xFF, (size_t)depth_buffer_len * sizeof(uint16_t));
 
 	running_stats.num_tris = 0;
 	running_stats.num_draw_calls = 0;
@@ -155,6 +160,7 @@ const render_stats_t* render_frame_get_stats(void) {
 }
 
 void render_set_view(vec3_t pos, vec3_t angles) {
+	view_2d = false;
 	render_set_depth_write(true);
 	render_set_depth_test(true);
 
@@ -168,6 +174,7 @@ void render_set_view(vec3_t pos, vec3_t angles) {
 }
 
 void render_set_view_2d(void) {
+	view_2d = true;
 	render_set_depth_test(false);
 	render_set_depth_write(false);
 
@@ -226,10 +233,9 @@ vec3_t render_transform(vec3_t pos) {
 static int sort_sw_tris_by_depth(const void *a, const void *b) {
 	const clip_tris_t *ta = (const clip_tris_t *)a;
 	const clip_tris_t *tb = (const clip_tris_t *)b;
-
-	float za = (ta->verts[0].clip_pos.z + ta->verts[1].clip_pos.z + ta->verts[2].clip_pos.z) * 10000.0f;
-	float zb = (tb->verts[0].clip_pos.z + tb->verts[1].clip_pos.z + tb->verts[2].clip_pos.z) * 10000.0f;
-	return za - zb;
+	if (ta->sort_z < tb->sort_z) return -1;
+	if (ta->sort_z > tb->sort_z) return 1;
+	return 0;
 }
 
 static void render_flush(void) {
@@ -311,7 +317,18 @@ void render_push_tris(tris_t tris, uint16_t texture_index) {
 		{.clip_pos = vec3_transform_perspective(tris.vertices[2].pos, &mvp_mat), .uv = tris.vertices[2].uv, .color = color2},
 	};
 	clip_vert_t clipped[8];
-	int clipped_len = clip_near(in, len(in), clipped);
+	clip_vert_t *cv = in;
+	int clipped_len = 3;
+
+	// Fast path: if all vertices are inside the near plane, clip_near() would
+	// only copy the triangle into its output array. Skip that copy for the
+	// common case (most visible triangles).
+	if (!(in[0].clip_pos.z >= -in[0].clip_pos.w &&
+	      in[1].clip_pos.z >= -in[1].clip_pos.w &&
+	      in[2].clip_pos.z >= -in[2].clip_pos.w)) {
+		clipped_len = clip_near(in, len(in), clipped);
+		cv = clipped;
+	}
 	if (clipped_len < 3) {
 		return;
 	}
@@ -324,7 +341,7 @@ void render_push_tris(tris_t tris, uint16_t texture_index) {
 		bool all_left = true, all_right = true;
 		bool all_bottom = true, all_top = true, all_far = true;
 		for (int i = 0; i < clipped_len; i++) {
-			const vec4_t p = clipped[i].clip_pos;
+			const vec4_t p = cv[i].clip_pos;
 			if (p.x > -p.w) all_left = false;
 			if (p.x <  p.w) all_right = false;
 			if (p.y > -p.w) all_bottom = false;
@@ -339,16 +356,17 @@ void render_push_tris(tris_t tris, uint16_t texture_index) {
 	// Perspective divide the screen space tris now. We don't need the original
 	// position anymore, so just overwrite.
 	for (int i = 0; i < clipped_len; i++) {
-		vec3_t d = vec4_perspective_divide(clipped[i].clip_pos);
-		clipped[i].clip_pos.x = d.x;
-		clipped[i].clip_pos.y = d.y;
-		clipped[i].clip_pos.z = d.z;
+		vec3_t d = vec4_perspective_divide(cv[i].clip_pos);
+		cv[i].clip_pos.x = d.x;
+		cv[i].clip_pos.y = d.y;
+		cv[i].clip_pos.z = d.z;
 	}
 
 	for (int i = 1; i < clipped_len - 1; i++) {
 		tris_buffer[tris_buffer_len++] = (clip_tris_t){
 			.texture = texture,
-			.verts = {clipped[0], clipped[i], clipped[i + 1]}
+			.verts = {cv[0], cv[i], cv[i + 1]},
+			.sort_z = cv[0].clip_pos.z + cv[i].clip_pos.z + cv[i + 1].clip_pos.z
 		};
 	}
 }
@@ -482,6 +500,173 @@ static inline uint32_t div255_u32(uint32_t x) {
 	return (x + 1u + (x >> 8)) >> 8;
 }
 
+// Depth is stored as a full 16-bit value in a uint16_t. During rasterization
+// the flat path interpolates it as 16.15 fixed point shifted to the top of a
+// uint32_t: 0xFFFF << 15 still fits in a signed 32-bit step, so the inner
+// pixel loop needs only shift/compare/add and never touches float depth.
+#define DEPTH_SCALE      65535.0f
+#define DEPTH_FX_SHIFT   15
+#define DEPTH_FX_SCALE   (DEPTH_SCALE * (float)(1u << DEPTH_FX_SHIFT))
+
+// Positive reciprocal via bit-trick seed + two Newton-Raphson steps. The
+// relative error is below 1e-5, which is far below one texel of UV error, and
+// it avoids a full floating-point divide for every visible pixel on the
+// in-order PPC core. Only called for q > 1e-6f.
+static inline float fast_rcp(float x) {
+	// The affine 2D path has q == 1 and must stay exactly 1: a tiny
+	// underestimate would shift pixel-aligned UI textures by one texel.
+	if (x == 1.0f) {
+		return 1.0f;
+	}
+	union {
+		float f;
+		uint32_t u;
+	} v;
+	v.f = x;
+	v.u = 0x7EF311C3u - v.u;
+	float r = v.f;
+	r = r * (2.0f - x * r);
+	r = r * (2.0f - x * r);
+	return r;
+}
+
+typedef struct {
+	rgba_t *screen_ptr;
+	uint16_t *depth_ptr;
+	int32_t line_len;
+	int32_t tex_w;
+	int32_t tex_h;
+	const rgba_t *texels;
+	uint32_t cr;
+	uint32_t cg;
+	uint32_t cb;
+	float q;
+	float dq;
+	vec2_t uv_q;
+	vec2_t duv_q;
+	uint32_t z_fx;
+	uint32_t dz_fx;
+} flat_span_t;
+
+// One span loop per state combination. The state flags are preprocessor
+// constants, so the compiler removes every per-pixel depth/blend-mode branch
+// that used to live inside the hot loop (depth test on/off, depth write
+// on/off, normal/additive blending, affine 2D blits).
+#define DEFINE_FLAT_SPAN(NAME, USE_DEPTH_TEST, USE_DEPTH_WRITE, IS_LIGHTER, AFFINE) \
+static void NAME(flat_span_t *s) { \
+	for (int32_t i = 0; i <= s->line_len; i++) { \
+		uint32_t d16 = 0; \
+		bool visible = true; \
+		if (USE_DEPTH_TEST || USE_DEPTH_WRITE) { \
+			d16 = s->z_fx >> DEPTH_FX_SHIFT; \
+		} \
+		if (USE_DEPTH_TEST) { \
+			visible = d16 <= (uint32_t)s->depth_ptr[i]; \
+		} \
+		if (visible && (AFFINE || s->q > 1e-6f)) { \
+			vec2_t uv; \
+			if (AFFINE) { \
+				uv = s->uv_q; \
+			} \
+			else { \
+				float iq = fast_rcp(s->q); \
+				uv = vec2_mulf(s->uv_q, iq); \
+			} \
+			uint32_t ux = (uint32_t)uv.x; \
+			uint32_t uy = (uint32_t)uv.y; \
+			int32_t tx = (ux < (uint32_t)s->tex_w) ? (int32_t)ux : s->tex_w - 1; \
+			int32_t ty = (uy < (uint32_t)s->tex_h) ? (int32_t)uy : s->tex_h - 1; \
+			rgba_t texel = s->texels[ty * s->tex_w + tx]; \
+			if (texel.a != 0) { \
+				uint32_t r = div255_u32((uint32_t)texel.r * s->cr); \
+				uint32_t g = div255_u32((uint32_t)texel.g * s->cg); \
+				uint32_t b = div255_u32((uint32_t)texel.b * s->cb); \
+				rgba_t *dst = &s->screen_ptr[i]; \
+				if (IS_LIGHTER) { \
+					uint32_t add_r = div255_u32(r * (uint32_t)texel.a); \
+					uint32_t add_g = div255_u32(g * (uint32_t)texel.a); \
+					uint32_t add_b = div255_u32(b * (uint32_t)texel.a); \
+					uint32_t nr = (uint32_t)dst->r + add_r; \
+					uint32_t ng = (uint32_t)dst->g + add_g; \
+					uint32_t nb = (uint32_t)dst->b + add_b; \
+					dst->r = (uint8_t)(nr > 255u ? 255u : nr); \
+					dst->g = (uint8_t)(ng > 255u ? 255u : ng); \
+					dst->b = (uint8_t)(nb > 255u ? 255u : nb); \
+					dst->a = 255; \
+				} \
+				else if (texel.a == 255) { \
+					dst->r = (uint8_t)r; \
+					dst->g = (uint8_t)g; \
+					dst->b = (uint8_t)b; \
+					dst->a = 255; \
+				} \
+				else { \
+					uint32_t sa = (uint32_t)texel.a; \
+					uint32_t ia = 255u - sa; \
+					dst->r = (uint8_t)div255_u32((uint32_t)dst->r * ia + r * sa); \
+					dst->g = (uint8_t)div255_u32((uint32_t)dst->g * ia + g * sa); \
+					dst->b = (uint8_t)div255_u32((uint32_t)dst->b * ia + b * sa); \
+					dst->a = 255; \
+				} \
+				if (USE_DEPTH_WRITE) { \
+					s->depth_ptr[i] = (uint16_t)d16; \
+				} \
+			} \
+		} \
+		if (USE_DEPTH_TEST || USE_DEPTH_WRITE) { \
+			s->z_fx += s->dz_fx; \
+		} \
+		if (!AFFINE) { \
+			s->q += s->dq; \
+		} \
+		s->uv_q = vec2_add(s->uv_q, s->duv_q); \
+	} \
+}
+
+DEFINE_FLAT_SPAN(raster_flat_d0_w0_n, 0, 0, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d0_w0_l, 0, 0, 1, 0)
+DEFINE_FLAT_SPAN(raster_flat_d0_w1_n, 0, 1, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d0_w1_l, 0, 1, 1, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w0_n, 1, 0, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w0_l, 1, 0, 1, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w1_n, 1, 1, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w1_l, 1, 1, 1, 0)
+DEFINE_FLAT_SPAN(raster_flat_2d_n, 0, 0, 0, 1)
+DEFINE_FLAT_SPAN(raster_flat_2d_l, 0, 0, 1, 1)
+
+static void raster_flat_span(flat_span_t *s) {
+	bool lighter = blend_mode == RENDER_BLEND_LIGHTER;
+
+	if (view_2d && !depth_test_enabled && !depth_write_enabled) {
+		if (lighter) {
+			raster_flat_2d_l(s);
+		}
+		else {
+			raster_flat_2d_n(s);
+		}
+		return;
+	}
+
+	if (depth_test_enabled) {
+		if (depth_write_enabled) {
+			if (lighter) raster_flat_d1_w1_l(s);
+			else raster_flat_d1_w1_n(s);
+		}
+		else {
+			if (lighter) raster_flat_d1_w0_l(s);
+			else raster_flat_d1_w0_n(s);
+		}
+	}
+	else if (depth_write_enabled) {
+		if (lighter) raster_flat_d0_w1_l(s);
+		else raster_flat_d0_w1_n(s);
+	}
+	else {
+		if (lighter) raster_flat_d0_w0_l(s);
+		else raster_flat_d0_w0_n(s);
+	}
+}
+
 // Fast path for flat-shaded, fully opaque-vertex triangles. These account for
 // almost all track, sky and scene geometry. Colour modulation and blending are
 // done with integer math, which avoids four byte->float conversions and four
@@ -543,6 +728,15 @@ static void draw_tris_flat(clip_tris_t t) {
 	int32_t y_start = max((int32_t)ceilf(v[0].p.y - 0.5f), 0);
 	int32_t y_end   = min((int32_t)floorf(v[2].p.y - 0.5f), (int32_t)screen_size.y - 1);
 
+	flat_span_t base = {
+		.tex_w = tex_w,
+		.tex_h = tex_h,
+		.texels = texels,
+		.cr = cr,
+		.cg = cg,
+		.cb = cb,
+	};
+
 	for (int32_t y = y_start; y <= y_end; y++) {
 		float py = y + 0.5f;
 
@@ -574,76 +768,32 @@ static void draw_tris_flat(clip_tris_t t) {
 		}
 
 		float inv_span = 1.0f / span_dx;
-		ss_interpolants_t it_gradient = {
-			.z  = (it_right.z - it_left.z) * inv_span,
-			.q  = (it_right.q - it_left.q) * inv_span,
-			.uv_q = vec2_mulf(vec2_sub(it_right.uv_q, it_left.uv_q), inv_span),
-		};
+		float dq = (it_right.q - it_left.q) * inv_span;
+		vec2_t duv_q = vec2_mulf(vec2_sub(it_right.uv_q, it_left.uv_q), inv_span);
 
 		float offset = (x_s + 0.5f) - x_left;
-		ss_interpolants_t it_current = {
-			.z  = it_left.z + it_gradient.z * offset,
-			.q  = it_left.q + it_gradient.q * offset,
-			.uv_q = vec2_add(it_left.uv_q, vec2_mulf(it_gradient.uv_q, offset)),
-		};
+		float q = it_left.q + dq * offset;
+		vec2_t uv_q = vec2_add(it_left.uv_q, vec2_mulf(duv_q, offset));
 
-		rgba_t *screen_ptr = screen_buffer + screen_ppr * y + x_s;
-		float *depth_ptr = depth_buffer + screen_size.x * y + x_s;
-		int32_t line_len = x_e - x_s;
-		for (int32_t i = 0; i <= line_len; i++) {
-			float depth = clamp(it_current.z * 0.5f + depth_bias, 0.0f, 1.0f);
-			if ((!depth_test_enabled || depth <= depth_ptr[i]) && it_current.q > 1e-6f) {
-				float iq = 1.0f / it_current.q;
+		// Interpolate depth as clamped 16.15 fixed point. Since the clamp is
+		// applied to the span endpoints, the inner pixel loop only needs a
+		// shift, compare and add.
+		float depth_left = clamp(it_left.z * 0.5f + depth_bias, 0.0f, 1.0f);
+		float depth_right = clamp(it_right.z * 0.5f + depth_bias, 0.0f, 1.0f);
+		float depth_dx = (depth_right - depth_left) * inv_span;
+		float depth0 = clamp(depth_left + depth_dx * offset, 0.0f, 1.0f);
 
-				vec2_t uv = vec2_mulf(it_current.uv_q, iq);
-				uint32_t ux = (uint32_t)uv.x;
-				uint32_t uy = (uint32_t)uv.y;
-				int32_t tx = (ux < (uint32_t)tex_w) ? (int32_t)ux : tex_w - 1;
-				int32_t ty = (uy < (uint32_t)tex_h) ? (int32_t)uy : tex_h - 1;
-				rgba_t texel = texels[ty * tex_w + tx];
-
-				if (texel.a != 0) {
-					uint32_t r = div255_u32((uint32_t)texel.r * cr);
-					uint32_t g = div255_u32((uint32_t)texel.g * cg);
-					uint32_t b = div255_u32((uint32_t)texel.b * cb);
-					rgba_t *dst = &screen_ptr[i];
-
-					if (blend_mode == RENDER_BLEND_LIGHTER) {
-						uint32_t add_r = div255_u32(r * (uint32_t)texel.a);
-						uint32_t add_g = div255_u32(g * (uint32_t)texel.a);
-						uint32_t add_b = div255_u32(b * (uint32_t)texel.a);
-						uint32_t nr = (uint32_t)dst->r + add_r;
-						uint32_t ng = (uint32_t)dst->g + add_g;
-						uint32_t nb = (uint32_t)dst->b + add_b;
-						dst->r = (uint8_t)(nr > 255u ? 255u : nr);
-						dst->g = (uint8_t)(ng > 255u ? 255u : ng);
-						dst->b = (uint8_t)(nb > 255u ? 255u : nb);
-						dst->a = 255;
-					}
-					else if (texel.a == 255) {
-						dst->r = (uint8_t)r;
-						dst->g = (uint8_t)g;
-						dst->b = (uint8_t)b;
-						dst->a = 255;
-					}
-					else {
-						uint32_t sa = (uint32_t)texel.a;
-						uint32_t ia = 255u - sa;
-						dst->r = (uint8_t)div255_u32((uint32_t)dst->r * ia + r * sa);
-						dst->g = (uint8_t)div255_u32((uint32_t)dst->g * ia + g * sa);
-						dst->b = (uint8_t)div255_u32((uint32_t)dst->b * ia + b * sa);
-						dst->a = 255;
-					}
-
-					if (depth_write_enabled) {
-						depth_ptr[i] = depth;
-					}
-				}
-			}
-			it_current.z += it_gradient.z;
-			it_current.q += it_gradient.q;
-			it_current.uv_q = vec2_add(it_current.uv_q, it_gradient.uv_q);
-		}
+		flat_span_t span = base;
+		span.screen_ptr = screen_buffer + screen_ppr * y + x_s;
+		span.depth_ptr = depth_buffer + screen_size.x * y + x_s;
+		span.line_len = x_e - x_s;
+		span.q = q;
+		span.dq = dq;
+		span.uv_q = uv_q;
+		span.duv_q = duv_q;
+		span.z_fx = (uint32_t)(depth0 * DEPTH_FX_SCALE + 0.5f);
+		span.dz_fx = (uint32_t)(int32_t)(depth_dx * DEPTH_FX_SCALE);
+		raster_flat_span(&span);
 	}
 }
 
@@ -767,12 +917,13 @@ void draw_tris(clip_tris_t t) {
 		};
 		
 		rgba_t *screen_ptr = screen_buffer + screen_ppr * y + x_s;
-		float *depth_ptr = depth_buffer + screen_size.x * y + x_s;
+		uint16_t *depth_ptr = depth_buffer + screen_size.x * y + x_s;
 		int32_t line_len = x_e - x_s;
 		for (int32_t i = 0; i <= line_len; i++) {
-			float depth = clamp(it_current.z * 0.5f + depth_bias, 0.0f, 1.0f);
-			if ((!depth_test_enabled || depth <= depth_ptr[i]) && it_current.q > 1e-6f) {
-				float iq = 1.0f / it_current.q;
+			float depth_f = clamp(it_current.z * 0.5f + depth_bias, 0.0f, 1.0f);
+			uint32_t depth = (uint32_t)(depth_f * DEPTH_SCALE + 0.5f);
+			if ((!depth_test_enabled || depth <= (uint32_t)depth_ptr[i]) && it_current.q > 1e-6f) {
+				float iq = fast_rcp(it_current.q);
 
 				vec2_t uv = vec2_mulf(it_current.uv_q, iq);
 				int32_t tx = min((uint32_t)uv.x, t.texture->size.x - 1);
@@ -795,7 +946,7 @@ void draw_tris(clip_tris_t t) {
 							: color_mix(screen_ptr[i], color);
 
 					if (depth_write_enabled) {
-						depth_ptr[i] = depth;
+						depth_ptr[i] = (uint16_t)depth;
 					}
 				}
 			}

@@ -292,6 +292,8 @@
             <li>Rozdzielczość renderowania: 320×180, 400×225 (domyślnie), 480×270, 640×360, 800×450. HUD i menu pozostają w logicznym układzie 400×225 i skalują się proporcjonalnie.</li>
             <li>SZCZEGÓŁY: HIGH (pełny obraz), MEDIUM (mniejszy zasięg rysowania, połowa cząsteczek), LOW (mniejszy zasięg, brak cząsteczek i cieni statków). Fizyka, AI i broń bez zmian.</li>
             <li>Szybkie ścieżki renderera: płaskie nieprzezroczyste trójkąty, odrzucanie poza clip-space przed dzieleniem perspektywicznym, konfigurowalna daleka płaszczyzna i automatyczne zmniejszanie długich nagłówków napisów końcowych.</li>
+            <li>PERFORMANCE MODE: preset tylko dla TV — bez wyjścia GamePada, tekstur strumieniowych GamePada, migawki czystej sceny i kopii lustra; GamePad nadal działa jako kontroler, a rozdzielczość i szczegóły bez zmian.</li>
+            <li>Renderer: wyspecjalizowane pętle spanów, 16-bitowa głębia fixed-point, szybki reciprocal i affine'owe blity 2D; migawka czystej sceny tylko w trybach CLEAN, a lustrzane wyjście czyta bezpośrednio z zablokowanego bufora.</li>
             <li>Letterbox / pillarbox 16:9 na każdym wyjściu.</li>
           </ul>
         </article>
@@ -328,8 +330,8 @@
         <article class="change">
           <h3>Migracja zapisów i ustawień</h3>
           <ul>
-            <li>Ustawienia portu są w osobnym <code>wiiu_settings.dat</code> (wersja formatu 3); <code>save.dat</code> zachowuje dawny układ.</li>
-            <li>Pliki wersji 1 i 2 są migrowane przy pierwszym uruchomieniu: język = ENGLISH, wibracje = OFF.</li>
+            <li>Ustawienia portu są w osobnym <code>wiiu_settings.dat</code> (wersja formatu 4); <code>save.dat</code> zachowuje dawny układ.</li>
+            <li>Pliki wersji 1–3 są migrowane przy pierwszym uruchomieniu: język = ENGLISH (v1), wibracje = OFF (v1/v2), tryb wydajności = OFF.</li>
             <li>Nowy katalog zapisów <code>sd:/wiiu/apps/WIIUpout/saves/</code>; pliki ze starego <code>/wiiu/apps/wipeout/saves/</code> są kopiowane raz, jeśli brakuje ich w nowym miejscu.</li>
           </ul>
         </article>

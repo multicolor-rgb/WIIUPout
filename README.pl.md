@@ -104,6 +104,21 @@ zmian):
 640×360 to 2,56× więcej pikseli niż 400×225, a 800×450 — 4× więcej, więc
 wyższe ustawienia są świadomym kompromisem jakości i FPS na Espresso.
 
+### Tryb wydajności
+
+`PERFORMANCE MODE` (`TRYB WYDAJNOŚCI`: `OFF` / `ON`, pierwsza pozycja na
+stronie `DISPLAY`) to preset tylko dla TV. Po włączeniu pełna klatka trafia
+wyłącznie na TV, ekran GamePada jest wyłączony, a cały narzut drugiego ekranu
+znika: tekstury strumieniowe GamePada nie są alokowane, migawka czystej sceny
+nie jest kopiowana, a obraz nie jest dublowany. GamePad nadal działa jako
+kontroler (drążki, przyciski, żyroskop i wibracje). Tryb nie obniża
+rozdzielczości ani szczegółów; zapisany `SCREEN MODE` zostaje bez zmian i
+wraca po wyłączeniu presetu.
+
+Także poza trybem wydajności migawka czystej sceny jest robiona tylko w
+`CLEAN TV` / `CLEAN PAD`, a lustrzane drugie wyjście FULL jest zasilane
+bezpośrednio z zablokowanego bufora głównego, bez kopiowania całej klatki.
+
 ### Sterowanie żyroskopem
 
 W pauzie (`GYRO`) i w menu głównym (`OPTIONS > GYRO`):
@@ -160,10 +175,11 @@ bez restartu. Domyślnie aktywny jest angielski.
 ### Zapis ustawień i migracja
 
 - Ustawienia WIIUpout (ekrany, rozdzielczość, detale, żyroskop, język,
-  wibracje) są w osobnym pliku `wiiu_settings.dat`; `save.dat` z postępami i
-  rekordami ma dawny układ. Format `wiiu_settings.dat` to wersja 3; pliki
-  wersji 1 i 2 są przy pierwszym uruchomieniu migrowane bez utraty ustawień
-  (dla wersji 1 język = `ENGLISH`; wibracje w obu przypadkach = `OFF`).
+  wibracje, tryb wydajności) są w osobnym pliku `wiiu_settings.dat`; `save.dat`
+  z postępami i rekordami ma dawny układ. Format `wiiu_settings.dat` to wersja
+  4; pliki wersji 1, 2 i 3 są przy pierwszym uruchomieniu migrowane bez utraty
+  ustawień (dla wersji 1 język = `ENGLISH`; wibracje w wersjach 1/2 = `OFF`;
+  tryb wydajności = `OFF` w każdym migrowanym pliku).
 - Nowy katalog zapisów:
   `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logiczne
   `sd:/wiiu/apps/WIIUpout/saves/`).
@@ -191,9 +207,21 @@ renderera GX2 z SDL2 dla Wii U:
 W `render_software.c`:
 
 - płaskie trójkąty z nieprzezroczystym kolorem wierzchołków mają szybką
-  ścieżkę z całkowitoliczbową modulacją koloru i blendingiem,
-- trójkąty w całości poza płaszczyznami clip-space są odrzucane przed
+  ścieżkę z całkowitoliczbową modulacją koloru i blendingiem; pętla pikselowa
+  jest wyspecjalizowana dla kombinacji depth test/write i trybu blendu, więc
+  te sprawdzenia nie są powtarzane dla każdego piksela,
+- głębia to 16-bitowy bufor stałoprzecinkowy czyszczony przez `memset`; szybka
+  ścieżka interpoluje głębię jako całkowity fixed-point 16.15 i nie używa
+  floatów do testu głębi,
+- UV z korekcją perspektywy korzysta z szybkiego reciprocala (sztuczka
+  bitowa + dwa kroki Newtona-Raphsona) zamiast pełnego `fdiv` na widoczny
+  piksel; dokładne `q == 1` pozostaje równe 1, żeby pikselowo wyrównane
+  tekstury 2D się nie przesuwały,
+- sprite'y HUD/menu 2D mają affine'ową szybką ścieżkę bez głębi i reciprocala,
+- trójkąty w całości przed near-plane pomijają kopiowanie w `clip_near()`;
+  trójkąty w całości poza płaszczyznami clip-space są odrzucane przed
   dzieleniem perspektywicznym i sortowaniem,
+- klucz sortowania jest liczony raz na trójkąt,
 - zasięg rysowania (`far_plane`) jest konfigurowalny w runtime przez `DETAILS`,
 - długie nagłówki napisów końcowych są automatycznie zmniejszane, aby mieściły
   się w buforze.
@@ -338,7 +366,12 @@ Szczegółowa, ilustrowana lista jest na
   `GX2SwapScanBuffers()` na klatkę.
 - **Renderer i opcje obrazu**: strumieniowany renderer software, wyłączony
   vsync, rozdzielczość w runtime (320×180 … 800×450), DETAILS LOW/MEDIUM/HIGH,
-  szybkie ścieżki renderera i odrzucanie poza clip-space.
+  szybkie ścieżki renderera i odrzucanie poza clip-space; wyspecjalizowane pętle
+  spanów, 16-bitowa głębia fixed-point, szybki reciprocal i affine'owe blity 2D.
+- **Tryb wydajności i narzut drugiego ekranu**: preset tylko dla TV, który
+  pomija tekstury GamePada, migawki czystej sceny i kopie lustra; migawka
+  czystej sceny jest robiona tylko w trybach CLEAN, a lustrzane wyjście czyta
+  bezpośrednio z zablokowanego bufora.
 - **Sterowanie żyroskopem**: OFF / HYBRID / GYRO ONLY, czułość, odwracanie osi,
   recenter na L3.
 - **Wibracje GamePada**: opcjonalne wibracje przy uderzeniach, zderzeniach,
@@ -346,7 +379,7 @@ Szczegółowa, ilustrowana lista jest na
 - **Polska lokalizacja**: tabela napisów EN/PL, atlas `font_pl.h`,
   przetłumaczone menu, HUD, ekran tytułowy i strony opcji.
 - **Nowe strony opcji i pauzy**: LANGUAGE, DISPLAY, GYRO, VIBRATION.
-- **Ustawienia i zapisy**: `wiiu_settings.dat` w wersji 3 z migracją v1/v2,
+- **Ustawienia i zapisy**: `wiiu_settings.dat` w wersji 4 z migracją v1/v2/v3,
   nowy katalog zapisów i jednorazowe kopiowanie starych zapisów.
 - **Ekran tytułowy i intro**: własna grafika WIIUpout; intro MPEG pomijane na
   Wii U, bo `pl_mpeg` było niestabilne na Espresso.
