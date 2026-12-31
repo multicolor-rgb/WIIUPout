@@ -10,29 +10,35 @@
   <link rel="alternate" hreflang="en" href="https://multicolor-rgb.github.io/WIIUPout/">
   <link rel="alternate" hreflang="pl" href="https://multicolor-rgb.github.io/WIIUPout/pl/">
   <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,700;1,800;1,900&family=Chakra+Petch:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 
-<header class="site-header">
+<header class="hud-header">
   <div class="container">
     <a class="brand" href="./">
       <img src="assets/icon.png" alt="" width="34" height="34">
       <span>WIIU<span class="accent">pout</span></span>
     </a>
-    <nav class="nav" aria-label="Main navigation">
-      <a class="nav-link" href="#features">Features</a>
-      <a class="nav-link" href="#screenshots">Screenshots</a>
-      <a class="nav-link" href="#install">Install</a>
-      <a class="nav-link" href="#controls">Controls</a>
-      <a class="nav-link" href="#changes">What changed</a>
-      <a class="nav-link" href="#credits">Credits</a>
+    <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav"><span></span><span></span></button>
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <a class="nav-link" href="#features"><span>01</span>Features</a>
+      <a class="nav-link" href="#gallery"><span>02</span>Gallery</a>
+      <a class="nav-link" href="#install"><span>03</span>Install</a>
+      <a class="nav-link" href="#controls"><span>04</span>Controls</a>
+      <a class="nav-link" href="#changes"><span>05</span>Changes</a>
+      <a class="nav-link" href="#credits"><span>06</span>Credits</a>
       <span class="lang-switch" aria-label="Language">
         <span class="active" aria-current="true">EN</span>
         <a href="pl/" lang="pl" hreflang="pl">PL</a>
       </span>
     </nav>
+    <a class="header-cta" href="https://github.com/multicolor-rgb/WIIUPout/releases/download/v1.1.0/WIIUpout.wuhb">↓ Get WUHB</a>
   </div>
 </header>
 
@@ -40,14 +46,15 @@
 
   <!-- HERO -->
   <section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
     <div class="container">
-      <div>
-        <span class="eyebrow">Nintendo Wii U &middot; Aroma &middot; WUHB</span>
+      <div class="hero-inner">
+        <span class="eyebrow">Neo-Kyoto Circuit // Wii U · Aroma · WUHB</span>
         <h1>WIIU<span class="accent">pout</span></h1>
         <p class="tagline">A native Wii U port of <a href="https://github.com/phoboslab/wipeout-rewrite">phoboslab/wipeout-rewrite</a> — the 1995 anti-gravity racer, rebuilt for dual screens, gyro steering and the GamePad.</p>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/multicolor-rgb/WIIUPout/releases/download/v1.1.0/WIIUpout.wuhb">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
             Download v1.1.0 (WUHB)
           </a>
           <a class="btn btn-ghost" href="https://github.com/multicolor-rgb/WIIUPout">
@@ -62,65 +69,160 @@
           <li>Based on wipeout-rewrite</li>
         </ul>
       </div>
-      <figure class="hero-shot">
-        <img src="assets/bootscreen.webp" width="1280" height="720" alt="WIIUpout Wii U boot screen — anti-gravity racing league splash art with a ship on the Neon-Kyoto circuit">
-        <figcaption>Boot screen &middot; WUHB splash</figcaption>
-      </figure>
+      <aside class="hero-hud" aria-label="Build telemetry">
+        <div class="line"><span>SYSTEM</span><b class="cyan">AROMA</b></div>
+        <div class="line"><span>PACKAGE</span><b>WUHB 1.02</b></div>
+        <div class="line"><span>OUTPUT</span><b class="cyan">TV + GAMEPAD</b></div>
+        <div class="line"><span>AUDIO</span><b>AX 44.1 kHz</b></div>
+      </aside>
     </div>
   </section>
 
-  <!-- FEATURES -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <div class="ticker-half"><span>ANTI-GRAVITY RACING LEAGUE</span><span>NINTENDO WII U // AROMA</span><span>DUAL SCREEN TV + GAMEPAD</span><span>GYRO STEERING</span><span>EN / PL</span></div>
+      <div class="ticker-half"><span>ANTI-GRAVITY RACING LEAGUE</span><span>NINTENDO WII U // AROMA</span><span>DUAL SCREEN TV + GAMEPAD</span><span>GYRO STEERING</span><span>EN / PL</span></div>
+    </div>
+  </div>
+
+  <!-- SHOWCASE SLIDER -->
+  <section class="slider-section" id="showcase" aria-label="Featured screenshots">
+    <div class="container">
+      <div class="slider-shell">
+        <div class="slider-topbar">
+          <span><i class="live-dot"></i>AG-CAM // FEATURED FEED</span>
+          <span class="slider-counter">SLIDE <b>01</b> / 05</span>
+        </div>
+        <div class="slider-viewport">
+          <figure class="slide is-current">
+            <img src="assets/bootscreen.webp" width="1280" height="720" alt="WIIUpout Wii U boot screen — anti-gravity racing splash art with a ship on the Neon-Kyoto circuit">
+            <figcaption class="slide-caption"><span>Neo-Kyoto Circuit — TV &amp; GamePad splash art embedded in the WUHB package.</span><span class="slide-tag cyan">WUHB</span></figcaption>
+          </figure>
+          <figure class="slide">
+            <img src="assets/screenshots/01_title.webp" width="1280" height="720" loading="lazy" alt="WIIUpout">
+            <figcaption class="slide-caption"><span class="slide-tag">WII U</span></figcaption>
+          </figure>
+          <figure class="slide">
+            <img src="assets/screenshots/07_race_pl.webp" width="1280" height="720" loading="lazy" alt="Race in Polish: HUD shows OKRĄŻENIE 0 z 3 and POZYCJA 8 on Altima VII">
+            <figcaption class="slide-caption"><span>Race HUD in Polish — Altima VII, AG Systems, Venom class.</span><span class="slide-tag cyan">PL</span></figcaption>
+          </figure>
+          <figure class="slide">
+            <img src="assets/screenshots/11_race_ship.webp" width="1280" height="720" loading="lazy" alt="External race camera with the AG Systems ship visible on the track">
+            <figcaption class="slide-caption"><span>External chase camera — the player's AG Systems ship on the track.</span><span class="slide-tag">EN</span></figcaption>
+          </figure>
+          <figure class="slide">
+            <img src="assets/screenshots/12_menu_ship.webp" width="1280" height="720" loading="lazy" alt="Main menu with a large rotating ship model behind the options">
+            <figcaption class="slide-caption"><span>Main menu with the rotating ship model, rendered live by the software renderer.</span><span class="slide-tag">EN</span></figcaption>
+          </figure>
+          <button class="slider-btn prev" type="button" aria-label="Previous slide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button class="slider-btn next" type="button" aria-label="Next slide">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="slider-footer">
+          <div class="slider-thumbs" aria-label="Choose a slide">
+            <button class="slider-thumb is-current" type="button" aria-label="Slide 1: boot screen" aria-current="true"><img src="assets/bootscreen.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 2: WIIUpout" aria-current="false"><img src="assets/screenshots/01_title.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 3: Polish race HUD" aria-current="false"><img src="assets/screenshots/07_race_pl.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 4: chase camera" aria-current="false"><img src="assets/screenshots/11_race_ship.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 5: rotating ship menu" aria-current="false"><img src="assets/screenshots/12_menu_ship.webp" alt="" loading="lazy"></button>
+          </div>
+        </div>
+        <div class="slider-progress" aria-hidden="true"><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES / BENTO -->
   <section class="section" id="features">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">Features</span>
-        <h2>Built for the Wii U, not just ported to it</h2>
-        <p>Everything below is part of the Wii U port on top of the upstream game: new platform backend, rendering options, GamePad input and a bilingual interface.</p>
+        <div class="head-copy">
+          <span class="kicker">01 // Advantage deck</span>
+          <h2>Built for the Wii U, not just ported to it</h2>
+          <p>Everything below is part of the Wii U port on top of the upstream game: new platform backend, rendering options, GamePad input and a bilingual interface.</p>
+        </div>
+        <span class="section-aside">MODULES <b>09</b> // SCREEN MODES <b>05</b></span>
       </div>
 
-      <div class="feature-grid">
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="15" height="11" rx="1.5"/><rect x="15" y="11" width="7" height="9" rx="1.5"/><path d="M6 19h6"/></svg></div>
+      <div class="bento">
+        <article class="hud-panel bento-demo screen-demo">
+          <div class="demo-head">
+            <h3>Dual-screen control</h3>
+            <span class="mono-label">LIVE PREVIEW</span>
+          </div>
+          <div class="mode-tabs" role="group" aria-label="Screen mode preview">
+            <button class="mode-tab" type="button" data-mode="mirror" data-note="Both outputs show the same frame, HUD included." aria-pressed="true">MIRROR</button>
+            <button class="mode-tab" type="button" data-mode="clean-tv" data-note="TV shows the 3D scene with no HUD or overlays; GamePad keeps the full interface." aria-pressed="false">CLEAN TV</button>
+            <button class="mode-tab" type="button" data-mode="clean-pad" data-note="GamePad shows the clean 3D scene; TV keeps the HUD." aria-pressed="false">CLEAN PAD</button>
+            <button class="mode-tab" type="button" data-mode="gamepad-only" data-note="No TV output — play entirely on the GamePad screen." aria-pressed="false">GAMEPAD ONLY</button>
+            <button class="mode-tab" type="button" data-mode="tv-only" data-note="Performance preset: no GamePad output or mirror copy; the GamePad still works as a controller." aria-pressed="false">TV ONLY</button>
+          </div>
+          <div class="screen-rig">
+            <div class="device device-tv">
+              <div class="device-label"><span>TV OUTPUT</span><b>480p / 720p / 1080p</b></div>
+              <div class="device-screen">
+                <img src="assets/screenshots/11_race_ship.webp" width="1280" height="720" loading="lazy" alt="Simulated TV output">
+                <div class="mock-hud" aria-hidden="true"><div class="top"><span>LAP 1/3</span><span class="fps">60 FPS</span></div><div class="bottom"><span>POS 3RD</span><span>DEMO MODE</span></div></div>
+              </div>
+            </div>
+            <div class="device device-pad">
+              <div class="device-label"><span>GAMEPAD</span><b>854 × 480</b></div>
+              <div class="device-screen">
+                <img src="assets/screenshots/11_race_ship.webp" width="1280" height="720" loading="lazy" alt="Simulated GamePad output">
+                <div class="mock-hud" aria-hidden="true"><div class="top"><span>LAP 1/3</span><span class="fps">60 FPS</span></div><div class="bottom"><span>POS 3RD</span><span>DEMO MODE</span></div></div>
+              </div>
+            </div>
+          </div>
+          <p class="demo-note">Both outputs show the same frame, HUD included.</p>
+        </article>
+
+        <article class="hud-panel bento-card">
+          <div class="card-index"><span>MODULE 01</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="15" height="11" rx="1.5"/><rect x="15" y="11" width="7" height="9" rx="1.5"/><path d="M6 19h6"/></svg></span></div>
           <h3>TV + GamePad modes</h3>
           <p>MIRROR, CLEAN TV, CLEAN PAD, GAMEPAD ONLY and TV ONLY. CLEAN shows the 3D scene with no HUD, FPS counter or “DEMO MODE” label.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></div>
+        <article class="hud-panel bento-card">
+          <div class="card-index"><span>MODULE 02</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></span></div>
           <h3>Resolution &amp; detail</h3>
           <p>Internal rendering from 320×180 up to 800×450 (400×225 by default), LOW / MEDIUM / HIGH details and AUTO RESOLUTION, which steps down dynamically when frame time rises. Changes apply on the next frame, no restart.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="2.2"/></svg></div>
+        <article class="hud-panel bento-card">
+          <div class="card-index"><span>MODULE 03</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="2.2"/></svg></span></div>
           <h3>Gyro steering</h3>
           <p>OFF, HYBRID (stick + gyro) or GYRO ONLY, with sensitivity 1–5, invertible axis and recenter on L3. Active only during a race.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M4 9v6"/><path d="M1.5 11v2"/><path d="M20 9v6"/><path d="M22.5 11v2"/></svg></div>
+
+        <article class="hud-panel bento-card wide">
+          <div class="card-index"><span>MODULE 04</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M4 9v6"/><path d="M1.5 11v2"/><path d="M20 9v6"/><path d="M22.5 11v2"/></svg></span></div>
           <h3>GamePad rumble</h3>
           <p>Optional vibration on wall and floor impacts, ship collisions, mines, missiles and electric damage. Toggle it in OPTIONS or the pause menu.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6"/><path d="M9 7h6v4H9z"/></svg></div>
+        <article class="hud-panel bento-card wide">
+          <div class="card-index"><span>MODULE 05</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 18h6"/><path d="M9 7h6v4H9z"/></svg></span></div>
           <h3>Touch, auto throttle &amp; screenshots</h3>
           <p>Optional GamePad touch gestures for menus (swipe, tap, long-press back), automatic throttle during races and BMP screenshots saved to the SD card from the pause menu.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.2 3 14.8 0 18"/><path d="M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
+        <article class="hud-panel bento-card wide">
+          <div class="card-index"><span>MODULE 06</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.2 3 14.8 0 18"/><path d="M12 3c-3 3.2-3 14.8 0 18"/></svg></span></div>
           <h3>English &amp; Polish</h3>
           <p>The whole interface switches live between ENGLISH and POLSKI. A separate glyph atlas adds Ą Ć Ę Ł Ń Ó Ś Ź Ż to the original font.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8"/><rect x="8" y="13" width="8" height="7"/></svg></div>
+
+        <article class="hud-panel bento-card wide">
+          <div class="card-index"><span>MODULE 07</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8"/><rect x="8" y="13" width="8" height="7"/></svg></span></div>
           <h3>Separate settings &amp; saves</h3>
           <p>Port options live in <code>wiiu_settings.dat</code>; records stay in <code>save.dat</code>. Old saves from <code>/wiiu/apps/wipeout/saves/</code> are copied automatically on first launch.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg></div>
+        <article class="hud-panel bento-card wide">
+          <div class="card-index"><span>MODULE 08</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg></span></div>
           <h3>Software renderer on GX2</h3>
           <p>The game renders in software into an RGBA framebuffer, streamed as a GX2 texture. 16:9 is kept with letterbox or pillarbox on every output.</p>
         </article>
-        <article class="card">
-          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4z"/><path d="M4 7 6 4h12l2 3"/><path d="M9 12h6"/><path d="M12 9v6"/></svg></div>
+        <article class="hud-panel bento-card wide">
+          <div class="card-index"><span>MODULE 09</span><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4z"/><path d="M4 7 6 4h12l2 3"/><path d="M9 12h6"/><path d="M12 9v6"/></svg></span></div>
           <h3>One-file install</h3>
           <p>A single <code>WIIUpout.wuhb</code> with the icon, TV and GamePad splash screens and all game data embedded. Copy it to the SD card and launch from Aroma.</p>
         </article>
@@ -128,69 +230,93 @@
     </div>
   </section>
 
-  <!-- SCREENSHOTS -->
-  <section class="section" id="screenshots">
+  <!-- TELEMETRY -->
+  <section class="telemetry-band" aria-label="Port statistics">
+    <div class="container">
+      <div class="telemetry-grid">
+        <div class="telemetry-item"><b>21</b><span>upstream files modified</span></div>
+        <div class="telemetry-item"><b>+2 133</b><span>lines in new Wii U sources</span></div>
+        <div class="telemetry-item"><b>05</b><span>dual-screen modes</span></div>
+        <div class="telemetry-item"><b>EN / PL</b><span>live interface languages</span></div>
+        <div class="telemetry-item"><b>01</b><span>self-contained WUHB</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <section class="section section-alt" id="gallery">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">Screenshots</span>
-        <h2>Running on Wii U</h2>
-        <p>Captured from WIIUpout running in Cemu with the TV output at 1280×720. Click any image to open it full size.</p>
+        <div class="head-copy">
+          <span class="kicker">02 // Visual archive</span>
+          <h2>Running on Wii U</h2>
+          <p>Captured from WIIUpout running in Cemu with the TV output at 1280×720. Click any image to open it full size and browse with the arrow keys.</p>
+        </div>
+        <span class="section-aside">FRAMES <b>14</b> // CAPTURE <b>1280×720</b></span>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="filter-btn" type="button" data-filter="race" aria-pressed="false">Race</button>
+        <button class="filter-btn" type="button" data-filter="menu" aria-pressed="false">Menus</button>
+        <button class="filter-btn" type="button" data-filter="options" aria-pressed="false">Options</button>
+        <button class="filter-btn" type="button" data-filter="pl" aria-pressed="false">Polski</button>
+        <span class="filter-count" aria-live="polite"></span>
       </div>
 
       <div class="gallery">
-        <figure class="shot wide">
+        <figure class="shot featured" data-cat="menu boot">
           <a href="assets/bootscreen.webp"><img src="assets/bootscreen.webp" width="1280" height="720" loading="lazy" alt="WIIUpout Wii U boot screen splash art with a ship racing through Neon-Kyoto"></a>
           <figcaption><span class="tag">EN</span> Wii U boot screen — the TV/GamePad splash art embedded in the WUHB package.</figcaption>
         </figure>
-        <figure class="shot wide">
-          <a href="assets/screenshots/01_title.webp"><img src="assets/screenshots/01_title.webp" width="1280" height="720" loading="lazy" alt="WIIUpout title screen with the port by gramodrana credit"></a>
-          <figcaption><span class="tag">EN</span> Custom title screen: “WIIUpout — port by gramodrana”. The MPEG intro is skipped on Wii U.</figcaption>
+        <figure class="shot" data-cat="menu">
+          <a href="assets/screenshots/01_title.webp"><img src="assets/screenshots/01_title.webp" width="1280" height="720" loading="lazy" alt="WIIUpout"></a>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="menu">
           <a href="assets/screenshots/02_main_menu.webp"><img src="assets/screenshots/02_main_menu.webp" width="1280" height="720" loading="lazy" alt="Main menu with Start Game, Options and Quit"></a>
           <figcaption><span class="tag">EN</span> Main menu — Start Game, Options, Quit.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot featured" data-cat="race pl">
           <a href="assets/screenshots/07_race_pl.webp"><img src="assets/screenshots/07_race_pl.webp" width="1280" height="720" loading="lazy" alt="Race in Polish: HUD shows OKRĄŻENIE 0 z 3 and POZYCJA 8 on Altima VII"></a>
-          <figcaption><span class="tag">PL</span> Race HUD in Polish — Altima VII, AG Systems, Venom class.</figcaption>
+          <figcaption><span class="tag pl">PL</span> Race HUD in Polish — Altima VII, AG Systems, Venom class.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="race">
           <a href="assets/screenshots/11_race_ship.webp"><img src="assets/screenshots/11_race_ship.webp" width="1280" height="720" loading="lazy" alt="External race camera with the AG Systems ship visible on the track"></a>
           <figcaption><span class="tag">EN</span> External race camera — the player's AG Systems ship on the track. Minus / View switches between cockpit and chase view.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="menu race">
           <a href="assets/screenshots/12_menu_ship.webp"><img src="assets/screenshots/12_menu_ship.webp" width="1280" height="720" loading="lazy" alt="Main menu with a large rotating ship model behind the options"></a>
           <figcaption><span class="tag">EN</span> Main menu with the rotating ship model, rendered live by the software renderer.</figcaption>
         </figure>
-        <figure class="shot wide">
+        <figure class="shot featured" data-cat="options pl">
           <a href="assets/screenshots/05_opcje_pl.webp"><img src="assets/screenshots/05_opcje_pl.webp" width="1280" height="720" loading="lazy" alt="Polish options page with Język, Sterowanie, Obraz, Dźwięk, Ekran, Żyroskop and Wibracje"></a>
-          <figcaption><span class="tag">PL</span> OPTIONS in Polish: JĘZYK, STEROWANIE, OBRAZ, DŹWIĘK, NAJLEPSZE CZASY, EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
+          <figcaption><span class="tag pl">PL</span> OPTIONS in Polish: JĘZYK, STEROWANIE, OBRAZ, DŹWIĘK, NAJLEPSZE CZASY, EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="options">
           <a href="assets/screenshots/03_display.webp"><img src="assets/screenshots/03_display.webp" width="1280" height="720" loading="lazy" alt="DISPLAY page: Screen Mode Mirror, Render Resolution 400x225, Details High"></a>
           <figcaption><span class="tag">EN</span> OPTIONS → DISPLAY: screen mode, render resolution and details.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="options">
           <a href="assets/screenshots/04_gyro.webp"><img src="assets/screenshots/04_gyro.webp" width="1280" height="720" loading="lazy" alt="GYRO page: Gyro Steering Off, Sensitivity 3, Invert Axis Off, Recenter Gyro"></a>
           <figcaption><span class="tag">EN</span> OPTIONS → GYRO: steering mode, sensitivity, axis and recenter.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="menu pl">
           <a href="assets/screenshots/06_menu_pl.webp"><img src="assets/screenshots/06_menu_pl.webp" width="1280" height="720" loading="lazy" alt="Polish main menu: Rozpocznij wyścig, Opcje, Wyjdź"></a>
-          <figcaption><span class="tag">PL</span> Polish main menu — ROZPOCZNIJ WYŚCIG / OPCJE / WYJDŹ.</figcaption>
+          <figcaption><span class="tag pl">PL</span> Polish main menu — ROZPOCZNIJ WYŚCIG / OPCJE / WYJDŹ.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="options pl">
           <a href="assets/screenshots/08_pause_pl.webp"><img src="assets/screenshots/08_pause_pl.webp" width="1280" height="720" loading="lazy" alt="Polish pause menu with Kontynuuj, Restart, Wyjdź, Muzyka, Ekran, Żyroskop, Wibracje"></a>
-          <figcaption><span class="tag">PL</span> Pause menu with the Wii U entries: EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
+          <figcaption><span class="tag pl">PL</span> Pause menu with the Wii U entries: EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="options pl">
           <a href="assets/screenshots/09_display_pause_pl.webp"><img src="assets/screenshots/09_display_pause_pl.webp" width="1280" height="720" loading="lazy" alt="Pause display page in Polish showing Tryb ekranu Lustro, Rozdzielczość 400x225, Szczegóły Wysokie"></a>
-          <figcaption><span class="tag">PL</span> Pause → EKRAN: TRYB EKRANU, ROZDZIELCZOŚĆ and SZCZEGÓŁY.</figcaption>
+          <figcaption><span class="tag pl">PL</span> Pause → EKRAN: TRYB EKRANU, ROZDZIELCZOŚĆ and SZCZEGÓŁY.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="options pl">
           <a href="assets/screenshots/10_clean_tv_pl.webp"><img src="assets/screenshots/10_clean_tv_pl.webp" width="1280" height="720" loading="lazy" alt="Pause display page in Polish with Tryb ekranu set to Czysty TV"></a>
-          <figcaption><span class="tag">PL</span> Screen mode switched to CZYSTY TV — the scene stays clean in pause as well.</figcaption>
+          <figcaption><span class="tag pl">PL</span> Screen mode switched to CZYSTY TV — the scene stays clean in pause as well.</figcaption>
         </figure>
-        <figure class="shot">
+        <figure class="shot" data-cat="options">
           <a href="assets/screenshots/13_pause_gamepad.webp"><img src="assets/screenshots/13_pause_gamepad.webp" width="1280" height="720" loading="lazy" alt="Pause menu in English with GAMEPAD and SCREENSHOT entries added in v1.1.0"></a>
           <figcaption><span class="tag">EN</span> Pause menu in v1.1.0 — the new GAMEPAD page and SCREENSHOT entry sit alongside DISPLAY, GYRO and VIBRATION.</figcaption>
         </figure>
@@ -199,13 +325,26 @@
     </div>
   </section>
 
+  <div class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+    <div class="lightbox-stage">
+      <img alt="">
+      <button class="lightbox-close" type="button" aria-label="Close viewer">×</button>
+      <button class="lightbox-arrow prev" type="button" aria-label="Previous image">‹</button>
+      <button class="lightbox-arrow next" type="button" aria-label="Next image">›</button>
+    </div>
+    <div class="lightbox-bar"><span class="lb-caption"></span><span class="lb-counter"></span></div>
+  </div>
+
   <!-- INSTALL -->
   <section class="section" id="install">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">Installation</span>
-        <h2>Up and racing in three steps</h2>
-        <p>You need a Wii U with Aroma and an SD card. No separate game files are required for the prebuilt package — everything is inside the WUHB.</p>
+        <div class="head-copy">
+          <span class="kicker">03 // Pit lane</span>
+          <h2>Up and racing in three steps</h2>
+          <p>You need a Wii U with Aroma and an SD card. No separate game files are required for the prebuilt package — everything is inside the WUHB.</p>
+        </div>
+        <span class="section-aside">TIME <b>~2 MIN</b></span>
       </div>
 
       <ol class="steps">
@@ -227,35 +366,37 @@
       <div class="callout">
         <strong>Saves and settings.</strong> Records are stored in <code>sd:/wiiu/apps/WIIUpout/saves/</code>. On first launch, files from the older <code>sd:/wiiu/apps/wipeout/saves/</code> folder are copied automatically if they are missing in the new location; the old saves are left untouched. Settings live in <code>wiiu_settings.dat</code> next to them.
       </div>
+      <div class="install-cta">
+        <a class="btn btn-primary" href="https://github.com/multicolor-rgb/WIIUPout/releases/download/v1.1.0/WIIUpout.wuhb">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+          Download v1.1.0 (WUHB)
+        </a>
+      </div>
     </div>
   </section>
 
   <!-- CONTROLS -->
-  <section class="section" id="controls">
+  <section class="section section-alt" id="controls">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">Controls</span>
-        <h2>GamePad, Pro Controller, Classic Controller</h2>
-        <p>The GamePad is read directly through VPAD (buttons, sticks and gyro from a single sample queue). Wii U Pro Controller and Classic Controller are handled through SDL2 joystick input.</p>
+        <div class="head-copy">
+          <span class="kicker">04 // Input deck</span>
+          <h2>GamePad, Pro Controller, Classic Controller</h2>
+          <p>The GamePad is read directly through VPAD (buttons, sticks and gyro from a single sample queue). Wii U Pro Controller and Classic Controller are handled through SDL2 joystick input.</p>
+        </div>
+        <span class="section-aside">INPUT <b>VPAD + SDL2</b></span>
       </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th scope="col">Button</th><th scope="col">Action</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Left stick / D-pad ← →</td><td>Steering (analog on the stick)</td></tr>
-            <tr><td>D-pad / left stick ↑ ↓</td><td>Menu navigation</td></tr>
-            <tr><td>A or ZR</td><td>Thrust</td></tr>
-            <tr><td>B or X</td><td>Fire weapon (B also goes back in menus)</td></tr>
-            <tr><td>ZL or L</td><td>Left airbrake</td></tr>
-            <tr><td>R</td><td>Right airbrake</td></tr>
-            <tr><td>Plus</td><td>Start / pause / confirm</td></tr>
-            <tr><td>Minus</td><td>Change camera (Y) / back in menus (Select)</td></tr>
-            <tr><td>L3 (press left stick)</td><td>Recenter the gyroscope</td></tr>
-          </tbody>
-        </table>
+      <div class="control-grid">
+        <div class="control-row"><div class="control-keys"><kbd>Left stick</kbd><kbd>D-pad ← →</kbd></div><span>Steering (analog on the stick)</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>D-pad ↑ ↓</kbd><kbd>Left stick</kbd></div><span>Menu navigation</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>A</kbd><kbd>ZR</kbd></div><span>Thrust</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>B</kbd><kbd>X</kbd></div><span>Fire weapon (B also goes back in menus)</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>ZL</kbd><kbd>L</kbd></div><span>Left airbrake</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>R</kbd></div><span>Right airbrake</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>Plus</kbd></div><span>Start / pause / confirm</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>Minus</kbd></div><span>Change camera (Y) / back in menus (Select)</span></div>
+        <div class="control-row"><div class="control-keys"><kbd>L3</kbd></div><span>Recenter the gyroscope (press left stick)</span></div>
       </div>
       <p class="gallery-note">Home / ProcUI is handled by the SDL2 video driver: in the background the game stops rendering, pauses audio and waits to return or quit.</p>
     </div>
@@ -265,50 +406,43 @@
   <section class="section" id="changes">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">What changed</span>
-        <h2>What the port adds on top of upstream</h2>
-        <p>Base: <a href="https://github.com/phoboslab/wipeout-rewrite">phoboslab/wipeout-rewrite</a> at commit <code>b425ecb</code> (27 September 2026). The port modifies 21 upstream files and adds new platform, options and localisation sources.</p>
+        <div class="head-copy">
+          <span class="kicker">05 // Technical log</span>
+          <h2>What the port adds on top of upstream</h2>
+          <p>Base: <a href="https://github.com/phoboslab/wipeout-rewrite">phoboslab/wipeout-rewrite</a> at commit <code>b425ecb</code> (27 September 2026). The port modifies 21 upstream files and adds new platform, options and localisation sources.</p>
+        </div>
+        <button class="expand-all" type="button" data-expand="Expand all" data-collapse="Collapse all" data-toggle="Collapse all">Expand all</button>
       </div>
 
-      <div class="stats">
-        <div class="stat"><b>21</b><span>upstream files modified</span></div>
-        <div class="stat"><b>+2 133</b><span>lines in new Wii U source files</span></div>
-        <div class="stat"><b>+864 / −171</b><span>lines changed in tracked upstream files</span></div>
-        <div class="stat"><b>1</b><span>self-contained WUHB package</span></div>
-      </div>
-
-      <div class="change-grid">
-        <article class="change">
-          <h3>New Wii U platform backend</h3>
-          <ul>
+      <div class="changes-list">
+        <details class="change" open>
+          <summary>New Wii U platform backend</summary>
+          <div class="change-body"><ul>
             <li><strong><code>platform_wiiu.c</code> / <code>.h</code></strong> (1 616 + 78 lines) implementing video, input, audio, saves and ProcUI integration.</li>
             <li>SDL2 on Wii U for the GX2 video output and AX audio; <strong>VPAD</strong> direct reads for the GamePad and SDL joystick for Pro / Classic controllers.</li>
             <li>Background handling: rendering stops, audio pauses and resumes on return; QUIT returns to Aroma.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Big-endian / PowerPC fixes</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Big-endian / PowerPC fixes</summary>
+          <div class="change-body"><ul>
             <li>TIM/CMP textures, geometry (<code>.prm</code>, <code>.trv</code>, <code>.trf</code>, <code>.trs</code>, <code>.ttf</code>), track sections and QOA headers are read with explicit <code>get_*_le</code> helpers instead of struct casts.</li>
             <li>Framebuffer is <strong>RGBA8888</strong> (R, G, B, A in memory), not the little-endian ABGR8888 layout.</li>
             <li>Audio is mixed as float and converted to <strong>AUDIO_S16MSB</strong> (44.1 kHz, stereo, 2048-frame buffer) for AX.</li>
             <li><code>save.dat</code> uses the native PowerPC layout and is not compatible with PC save files.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Dual-screen output</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Dual-screen output</summary>
+          <div class="change-body"><ul>
             <li>Five modes: <strong>MIRROR</strong>, <strong>CLEAN TV</strong>, <strong>CLEAN PAD</strong>, <strong>GAMEPAD ONLY</strong>, <strong>TV ONLY</strong> — selectable in pause and in OPTIONS → DISPLAY.</li>
             <li>In CLEAN modes the scene is copied to a second buffer right after the 3D pass, before the HUD; the 3D scene is never rendered twice.</li>
             <li>Two SDL Wii U window targets plus exactly one <code>GX2SwapScanBuffers()</code> per frame; TV follows the system mode, GamePad has its own 854×480 target.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Software renderer &amp; video settings</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Software renderer &amp; video settings</summary>
+          <div class="change-body"><ul>
             <li><code>render_software</code> is streamed as a GX2 texture; CPU buffer is flushed with <code>DCFlushRange()</code> before presentation; vsync is off so slow frames are not quantised to 30/20/15 fps.</li>
             <li>Internal render resolution: 320×180, 400×225 (default), 480×270, 640×360, 800×450. HUD and menus stay in a logical 400×225 layout and scale proportionally. AUTO RESOLUTION treats the selected size as a maximum and steps down/up based on averaged frame time.</li>
             <li>DETAILS: HIGH (full), MEDIUM (shorter draw distance, half the particles), LOW (shorter draw distance, no particles, no ship shadows). Physics, AI and weapons are unaffected.</li>
@@ -316,92 +450,78 @@
             <li>Renderer: specialized flat-span loops, 16-bit fixed-point depth, Espresso <code>fres</code> reciprocal, affine 2D blits (including coloured UI) and a late sky pass limited to depth-clear pixels; clean snapshots are only copied in CLEAN modes and mirrored output reads the locked buffer directly.</li>
             <li>Renderer fast paths: flat opaque triangles, clip-space culling before perspective divide, configurable far plane and auto-shrinking end-credit headers.</li>
             <li>16:9 letterbox / pillarbox on every output.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Gyro steering</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Gyro steering</summary>
+          <div class="change-body"><ul>
             <li>GYRO STEERING: OFF, HYBRID (stick + gyro) or GYRO ONLY; SENSITIVITY 1–5; INVERT AXIS ON/OFF; RECENTER GYRO.</li>
             <li>Neutral position is captured at race start, on resume and after pressing <strong>L3</strong>; menus and pause ignore the gyro.</li>
             <li>GamePad buttons, sticks and gyro come from one VPAD sample queue per frame.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>GamePad rumble</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>GamePad rumble</summary>
+          <div class="change-body"><ul>
             <li>VIBRATION toggle in OPTIONS and pause; off by default, saved in <code>wiiu_settings.dat</code>; enabling it fires one short confirmation pulse.</li>
             <li>Pulses for wall / floor impacts (speed-dependent), ship collisions, mine, missile and projectile hits, and electric damage (repeated light pulses, stronger on hit).</li>
             <li>Shields block hits and rumble; vibration stops on toggle off, pause, race end, scene change and background.</li>
             <li>Only the GamePad motor is used (<code>VPADControlMotor</code> / <code>VPADStopMotor</code>); Pro and Classic controllers have no rumble.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Polish language &amp; UI pages</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Polish language &amp; UI pages</summary>
+          <div class="change-body"><ul>
             <li>LANGUAGE (ENGLISH / POLSKI) is the first entry in OPTIONS and switches live, without a restart. Default is English.</li>
-            <li>All UI text is translated: main menu, options, controls, pause, results, HUD, title screen and the DISPLAY / GYRO pages. Team, pilot, class and track names, credits and intro stay as they are.</li>
+            <li>All UI text is translated: main menu, options, controls, pause, results and HUD. Team, pilot, class and track names and credits stay as they are.</li>
             <li>Strings live in <code>i18n.h/.c</code>; a separate <code>font_pl.h</code> atlas adds Ą Ć Ę Ł Ń Ó Ś Ź Ż to the original font (used only in Polish mode). The font has no <code>?</code> or <code>!</code> glyphs.</li>
             <li>New <code>wiiu_options.c/.h</code> pages add LANGUAGE, DISPLAY, GYRO, GAMEPAD and VIBRATION to the main options and pause menus.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>GamePad touch, auto throttle &amp; screenshots</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>GamePad touch, auto throttle &amp; screenshots</summary>
+          <div class="change-body"><ul>
             <li>TOUCH CONTROLS (OPTIONS / pause, off by default): swipe to navigate, tap to confirm/select, long-press about 0.55 s to go back. Ignored during an active race.</li>
             <li>AUTO THROTTLE (off by default): keeps full thrust applied in a race while steering and airbrakes stay manual.</li>
             <li>SCREENSHOT in the pause menu writes the current frame as a 24-bit BMP to <code>saves/screenshots/shot_000.bmp</code>, etc.; vibration gives a short confirmation pulse when enabled.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Saves &amp; settings migration</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Saves &amp; settings migration</summary>
+          <div class="change-body"><ul>
             <li>Port settings go into a separate <code>wiiu_settings.dat</code> (format version 5); <code>save.dat</code> keeps its old layout.</li>
             <li>Version 1–4 settings files are migrated on first launch: language defaults to ENGLISH (v1), vibration to OFF (v1/v2), performance mode to OFF before v4, and the new v5 options to OFF.</li>
             <li>New save folder <code>sd:/wiiu/apps/WIIUpout/saves/</code>; old <code>/wiiu/apps/wipeout/saves/</code> files are copied once if missing.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Title screen &amp; intro</h3>
-          <ul>
-            <li>Custom WIIUpout title art (<code>wiptitle.rgba</code>) with “port by gramodrana”, shown as “NACIŚNIJ A” in Polish mode.</li>
-            <li>The build starts directly on the title screen; the optional MPEG intro (<code>pl_mpeg</code>) was unstable on the 32-bit big-endian Espresso, so it is skipped. Races, menus, HUD and audio work normally.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Build, packaging &amp; deployment</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Build, packaging &amp; deployment</summary>
+          <div class="change-body"><ul>
             <li>Top-level <code>Makefile</code>: devkitPPC + wut + Wii U SDL2, <code>elf2rpl</code> and <code>wuhbtool</code> producing <code>WIIUpout.wuhb</code> with content, icon and TV / DRC splash screens.</li>
             <li><code>tools/make_assets.py</code> generates the icon, splash screens and title art; <code>tools/make_pl_font.py</code> generates the Polish glyph atlas and previews.</li>
             <li><code>deploy.sh</code> uploads the WUHB over FTP (<code>curl -T</code>) to FTPiiU / FTPiiU Everywhere, default port 50000.</li>
-          </ul>
-        </article>
-
-        <article class="change">
-          <h3>Documentation</h3>
-          <ul>
+          </ul></div>
+        </details>
+        <details class="change">
+          <summary>Documentation</summary>
+          <div class="change-body"><ul>
             <li>Bilingual README (<a href="https://github.com/multicolor-rgb/WIIUPout/blob/main/README.md">English</a> / <a href="https://github.com/multicolor-rgb/WIIUPout/blob/main/README.pl.md">Polish</a>) and this GitHub Pages site with screenshots and release downloads.</li>
-          </ul>
-        </article>
+          </ul></div>
+        </details>
       </div>
     </div>
   </section>
 
   <!-- BUILD -->
-  <section class="section" id="build">
+  <section class="section section-alt" id="build">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">From source</span>
-        <h2>Build it yourself</h2>
-        <p>Requirements: devkitPro with devkitPPC, wut and wiiu-portlibs (SDL2 2.28 / 2.32 with Wii U flags), plus <code>elf2rpl</code> and <code>wuhbtool</code>. The repository does not contain the game data — put your own wipEout data in <code>content/wipeout/</code>.</p>
+        <div class="head-copy">
+          <span class="kicker">From source</span>
+          <h2>Build it yourself</h2>
+          <p>Requirements: devkitPro with devkitPPC, wut and wiiu-portlibs (SDL2 2.28 / 2.32 with Wii U flags), plus <code>elf2rpl</code> and <code>wuhbtool</code>. The repository does not contain the game data — put your own wipEout data in <code>content/wipeout/</code>.</p>
+        </div>
       </div>
-
       <pre><code>export DEVKITPRO=/opt/devkitpro
 make -j4
 # or without exporting:
@@ -411,7 +531,6 @@ make DEVKITPRO=/opt/devkitpro -j4
 
 # upload to a Wii U running FTPiiU (port 50000 by default)
 ./deploy.sh 192.168.1.50 50000</code></pre>
-
       <div class="callout warn">
         <strong>Repository contents.</strong> The source tree, <code>assets/</code>, <code>tools/</code> and this site are in git. The copyrighted game data (<code>content/wipeout/</code>) and build outputs are ignored; the prebuilt WUHB with embedded data is published as a release asset.
       </div>
@@ -422,18 +541,19 @@ make DEVKITPRO=/opt/devkitpro -j4
   <section class="section" id="credits">
     <div class="container">
       <div class="section-head">
-        <span class="kicker">Credits</span>
-        <h2>Standing on their shoulders</h2>
-        <p>WIIUpout exists because of the people below. Please support and credit the original author of wipeout-rewrite.</p>
+        <div class="head-copy">
+          <span class="kicker">06 // Hall of fame</span>
+          <h2>Standing on their shoulders</h2>
+          <p>WIIUpout exists because of the people below. Please support and credit the original author of wipeout-rewrite.</p>
+        </div>
       </div>
-
       <div class="credit-grid">
         <article class="credit">
           <span class="role">Wii U port</span>
           <h3>gramodrana</h3>
           <div class="who">Port author</div>
           <p>Created the Wii U backend, dual-screen modes, gyro, rumble, Polish localisation, build system and all port-specific changes.</p>
-          <p>Credited in the app metadata (<code>APP_AUTHOR</code>) and on the title screen.</p>
+          <p>Credited in the app metadata (<code>APP_AUTHOR</code>) and in the project.</p>
         </article>
         <article class="credit">
           <span class="role">Based on</span>
@@ -449,7 +569,6 @@ make DEVKITPRO=/opt/devkitpro -j4
           <p>The original anti-gravity racing game for the PlayStation, published by Psygnosis in 1995. wipEout, its teams, tracks, music and art belong to their respective rights holders.</p>
         </article>
       </div>
-
       <div class="callout warn">
         <strong>License.</strong> Upstream wipeout-rewrite ships without a license and explicitly forbids commercial use. WIIUpout is a free, non-commercial fan port and adds no new license to the upstream code. The game data embedded in the release WUHB is not part of the repository and remains the property of its owners. wipEout is a trademark of its respective owner; this project is not affiliated with or endorsed by Sony, Psygnosis or Nintendo.
       </div>
