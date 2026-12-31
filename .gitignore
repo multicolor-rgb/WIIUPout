@@ -1,0 +1,23 @@
+# Build outputs
+/build/
+*.elf
+*.rpx
+*.wuhb
+*.o
+*.d
+
+# Game data is copyrighted and not part of this repository.
+# Put your own copy of the wipEout data in content/wipeout/ to build the WUHB.
+/content/wipeout/*
+!/content/wipeout/game_data_goes_here.txt
+
+# Local saves and generated previews
+wiiu_settings.dat
+save.dat
+saves/
+tools/__pycache__/
+*.pyc
+
+# OS files
+.DS_Store
+Thumbs.db

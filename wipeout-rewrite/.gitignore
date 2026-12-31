@@ -1,0 +1,14 @@
+/wipeout.sublime-project
+/wipeout.sublime-workspace
+
+/wipeout/
+/wipeout2/
+/wipeout64/
+
+/build/
+
+/wipegame
+/wipegame.exe
+/save.dat
+.DS_Store
+gamecontrollerdb.txt
