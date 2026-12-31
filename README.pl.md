@@ -213,11 +213,15 @@ W `render_software.c`:
 - głębia to 16-bitowy bufor stałoprzecinkowy czyszczony przez `memset`; szybka
   ścieżka interpoluje głębię jako całkowity fixed-point 16.15 i nie używa
   floatów do testu głębi,
-- UV z korekcją perspektywy korzysta z szybkiego reciprocala (sztuczka
-  bitowa + dwa kroki Newtona-Raphsona) zamiast pełnego `fdiv` na widoczny
-  piksel; dokładne `q == 1` pozostaje równe 1, żeby pikselowo wyrównane
-  tekstury 2D się nie przesuwały,
-- sprite'y HUD/menu 2D mają affine'ową szybką ścieżkę bez głębi i reciprocala,
+- UV z korekcją perspektywy korzysta z instrukcji `fres` Espresso plus jeden
+  krok Newtona-Raphsona zamiast pełnego `fdiv` na widoczny piksel; dokładne
+  `q == 1` pozostaje równe 1, żeby pikselowo wyrównane tekstury 2D się nie
+  przesuwały,
+- sprite'y HUD/menu 2D — zarówno płaskie, jak i kolorowe/Gouraud — mają
+  affine'ową szybką ścieżkę bez głębi i reciprocala,
+- na Wii U niebo jest rysowane po nieprzezroczystej scenie i tylko w piksele,
+  których głębia wciąż jest na wartości czyszczenia, co unika cieniowania i
+  zapisów nieba pod torem i obiektami,
 - trójkąty w całości przed near-plane pomijają kopiowanie w `clip_near()`;
   trójkąty w całości poza płaszczyznami clip-space są odrzucane przed
   dzieleniem perspektywicznym i sortowaniem,
@@ -367,7 +371,8 @@ Szczegółowa, ilustrowana lista jest na
 - **Renderer i opcje obrazu**: strumieniowany renderer software, wyłączony
   vsync, rozdzielczość w runtime (320×180 … 800×450), DETAILS LOW/MEDIUM/HIGH,
   szybkie ścieżki renderera i odrzucanie poza clip-space; wyspecjalizowane pętle
-  spanów, 16-bitowa głębia fixed-point, szybki reciprocal i affine'owe blity 2D.
+  spanów, 16-bitowa głębia fixed-point, reciprocal oparty o `fres`, affine'owe
+  blity 2D i niebo rysowane na końcu tylko w pustych pikselach głębi.
 - **Tryb wydajności i narzut drugiego ekranu**: preset tylko dla TV, który
   pomija tekstury GamePada, migawki czystej sceny i kopie lustra; migawka
   czystej sceny jest robiona tylko w trybach CLEAN, a lustrzane wyjście czyta

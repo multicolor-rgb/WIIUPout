@@ -48,6 +48,7 @@ static bool view_2d = false;
 static render_blend_mode_t blend_mode = RENDER_BLEND_NORMAL;
 static bool depth_write_enabled = true;
 static bool depth_test_enabled = true;
+static bool depth_clear_only = false;
 static float depth_offset = 0.0f;
 static bool cull_backface_enabled = false;
 
@@ -161,6 +162,7 @@ const render_stats_t* render_frame_get_stats(void) {
 
 void render_set_view(vec3_t pos, vec3_t angles) {
 	view_2d = false;
+	render_set_depth_clear_test(false);
 	render_set_depth_write(true);
 	render_set_depth_test(true);
 
@@ -175,6 +177,7 @@ void render_set_view(vec3_t pos, vec3_t angles) {
 
 void render_set_view_2d(void) {
 	view_2d = true;
+	render_set_depth_clear_test(false);
 	render_set_depth_test(false);
 	render_set_depth_write(false);
 
@@ -212,6 +215,10 @@ void render_set_depth_test(bool enabled) {
 void render_set_depth_offset(float offset) {
 	render_flush();
 	depth_offset = offset;
+}
+void render_set_depth_clear_test(bool enabled) {
+	render_flush();
+	depth_clear_only = enabled;
 }
 void render_set_screen_position(vec2_t pos) {}
 
@@ -508,26 +515,25 @@ static inline uint32_t div255_u32(uint32_t x) {
 #define DEPTH_FX_SHIFT   15
 #define DEPTH_FX_SCALE   (DEPTH_SCALE * (float)(1u << DEPTH_FX_SHIFT))
 
-// Positive reciprocal via bit-trick seed + two Newton-Raphson steps. The
-// relative error is below 1e-5, which is far below one texel of UV error, and
-// it avoids a full floating-point divide for every visible pixel on the
-// in-order PPC core. Only called for q > 1e-6f.
+// Positive reciprocal. On the Wii U's Espresso (PowerPC 750CL) use the
+// hardware reciprocal estimate (fres) followed by one Newton-Raphson step:
+// the estimate is accurate to about 12 bits, so one step is already good to
+// full single precision. On other hosts fall back to a normal division.
+// Only called for q > 1e-6f.
 static inline float fast_rcp(float x) {
 	// The affine 2D path has q == 1 and must stay exactly 1: a tiny
 	// underestimate would shift pixel-aligned UI textures by one texel.
 	if (x == 1.0f) {
 		return 1.0f;
 	}
-	union {
-		float f;
-		uint32_t u;
-	} v;
-	v.f = x;
-	v.u = 0x7EF311C3u - v.u;
-	float r = v.f;
-	r = r * (2.0f - x * r);
+#ifdef __PPC__
+	float r;
+	__asm__ ("fres %0,%1" : "=f"(r) : "f"(x));
 	r = r * (2.0f - x * r);
 	return r;
+#else
+	return 1.0f / x;
+#endif
 }
 
 typedef struct {
@@ -552,16 +558,21 @@ typedef struct {
 // constants, so the compiler removes every per-pixel depth/blend-mode branch
 // that used to live inside the hot loop (depth test on/off, depth write
 // on/off, normal/additive blending, affine 2D blits).
-#define DEFINE_FLAT_SPAN(NAME, USE_DEPTH_TEST, USE_DEPTH_WRITE, IS_LIGHTER, AFFINE) \
+#define DEFINE_FLAT_SPAN(NAME, USE_DEPTH_TEST, USE_DEPTH_WRITE, IS_LIGHTER, AFFINE, CLEAR_ONLY) \
 static void NAME(flat_span_t *s) { \
 	for (int32_t i = 0; i <= s->line_len; i++) { \
 		uint32_t d16 = 0; \
 		bool visible = true; \
-		if (USE_DEPTH_TEST || USE_DEPTH_WRITE) { \
+		if ((USE_DEPTH_TEST && !CLEAR_ONLY) || USE_DEPTH_WRITE) { \
 			d16 = s->z_fx >> DEPTH_FX_SHIFT; \
 		} \
 		if (USE_DEPTH_TEST) { \
-			visible = d16 <= (uint32_t)s->depth_ptr[i]; \
+			if (CLEAR_ONLY) { \
+				visible = s->depth_ptr[i] == 0xFFFFu; \
+			} \
+			else { \
+				visible = d16 <= (uint32_t)s->depth_ptr[i]; \
+			} \
 		} \
 		if (visible && (AFFINE || s->q > 1e-6f)) { \
 			vec2_t uv; \
@@ -613,7 +624,7 @@ static void NAME(flat_span_t *s) { \
 				} \
 			} \
 		} \
-		if (USE_DEPTH_TEST || USE_DEPTH_WRITE) { \
+		if ((USE_DEPTH_TEST && !CLEAR_ONLY) || USE_DEPTH_WRITE) { \
 			s->z_fx += s->dz_fx; \
 		} \
 		if (!AFFINE) { \
@@ -623,19 +634,31 @@ static void NAME(flat_span_t *s) { \
 	} \
 }
 
-DEFINE_FLAT_SPAN(raster_flat_d0_w0_n, 0, 0, 0, 0)
-DEFINE_FLAT_SPAN(raster_flat_d0_w0_l, 0, 0, 1, 0)
-DEFINE_FLAT_SPAN(raster_flat_d0_w1_n, 0, 1, 0, 0)
-DEFINE_FLAT_SPAN(raster_flat_d0_w1_l, 0, 1, 1, 0)
-DEFINE_FLAT_SPAN(raster_flat_d1_w0_n, 1, 0, 0, 0)
-DEFINE_FLAT_SPAN(raster_flat_d1_w0_l, 1, 0, 1, 0)
-DEFINE_FLAT_SPAN(raster_flat_d1_w1_n, 1, 1, 0, 0)
-DEFINE_FLAT_SPAN(raster_flat_d1_w1_l, 1, 1, 1, 0)
-DEFINE_FLAT_SPAN(raster_flat_2d_n, 0, 0, 0, 1)
-DEFINE_FLAT_SPAN(raster_flat_2d_l, 0, 0, 1, 1)
+DEFINE_FLAT_SPAN(raster_flat_d0_w0_n, 0, 0, 0, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d0_w0_l, 0, 0, 1, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d0_w1_n, 0, 1, 0, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d0_w1_l, 0, 1, 1, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w0_n, 1, 0, 0, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w0_l, 1, 0, 1, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w1_n, 1, 1, 0, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_d1_w1_l, 1, 1, 1, 0, 0)
+DEFINE_FLAT_SPAN(raster_flat_2d_n, 0, 0, 0, 1, 0)
+DEFINE_FLAT_SPAN(raster_flat_2d_l, 0, 0, 1, 1, 0)
+DEFINE_FLAT_SPAN(raster_flat_clear_n, 1, 0, 0, 0, 1)
+DEFINE_FLAT_SPAN(raster_flat_clear_l, 1, 0, 1, 0, 1)
 
 static void raster_flat_span(flat_span_t *s) {
 	bool lighter = blend_mode == RENDER_BLEND_LIGHTER;
+
+	if (depth_clear_only && !depth_write_enabled) {
+		if (lighter) {
+			raster_flat_clear_l(s);
+		}
+		else {
+			raster_flat_clear_n(s);
+		}
+		return;
+	}
 
 	if (view_2d && !depth_test_enabled && !depth_write_enabled) {
 		if (lighter) {
@@ -797,6 +820,169 @@ static void draw_tris_flat(clip_tris_t t) {
 	}
 }
 
+// Affine 2D path for coloured/Gouraud UI quads (vertex alpha < 1 or varying
+// vertex colours). In the 2D view w == 1, so perspective correction and depth
+// are unnecessary; only texture UV and RGBA vertex colours are interpolated.
+typedef struct {
+	vec2_t p;
+	vec2_t uv;
+	vec4_t col;
+} g2d_vertex_t;
+
+typedef struct {
+	rgba_t *screen_ptr;
+	int32_t line_len;
+	int32_t tex_w;
+	int32_t tex_h;
+	const rgba_t *texels;
+	vec2_t uv;
+	vec2_t duv;
+	vec4_t col;
+	vec4_t dcol;
+} gouraud2d_span_t;
+
+#define DEFINE_2D_GOURAUD_SPAN(NAME, IS_LIGHTER) \
+static void NAME(gouraud2d_span_t *s) { \
+	for (int32_t i = 0; i <= s->line_len; i++) { \
+		uint32_t ux = (uint32_t)s->uv.x; \
+		uint32_t uy = (uint32_t)s->uv.y; \
+		int32_t tx = (ux < (uint32_t)s->tex_w) ? (int32_t)ux : s->tex_w - 1; \
+		int32_t ty = (uy < (uint32_t)s->tex_h) ? (int32_t)uy : s->tex_h - 1; \
+		rgba_t texel = s->texels[ty * s->tex_w + tx]; \
+		if (texel.a > 0) { \
+			rgba_t color = { \
+				.r = (uint8_t)(texel.r * s->col.x), \
+				.g = (uint8_t)(texel.g * s->col.y), \
+				.b = (uint8_t)(texel.b * s->col.z), \
+				.a = (uint8_t)(texel.a * s->col.w + 0.5) \
+			}; \
+			if (IS_LIGHTER) { \
+				s->screen_ptr[i] = color_add(s->screen_ptr[i], color); \
+			} \
+			else { \
+				s->screen_ptr[i] = color.a == 255 \
+					? color \
+					: color_mix(s->screen_ptr[i], color); \
+			} \
+		} \
+		s->uv = vec2_add(s->uv, s->duv); \
+		s->col = vec4_add(s->col, s->dcol); \
+	} \
+}
+
+DEFINE_2D_GOURAUD_SPAN(raster_2d_gouraud_n, 0)
+DEFINE_2D_GOURAUD_SPAN(raster_2d_gouraud_l, 1)
+
+static void draw_tris_2d_gouraud(clip_tris_t t) {
+	const vec4_t a = t.verts[0].clip_pos;
+	const vec4_t b = t.verts[1].clip_pos;
+	const vec4_t c = t.verts[2].clip_pos;
+
+	if (cull_backface_enabled) {
+		float signed_area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+		if (signed_area <= 0.0f) {
+			return;
+		}
+	}
+
+	float hw = screen_size.x * 0.5f;
+	float hh = screen_size.y * 0.5f;
+
+	g2d_vertex_t v[3] = {
+		{
+			.p = vec2(a.x * hw + hw, hh - a.y * hh),
+			.uv = t.verts[0].uv,
+			.col = t.verts[0].color
+		},
+		{
+			.p = vec2(b.x * hw + hw, hh - b.y * hh),
+			.uv = t.verts[1].uv,
+			.col = t.verts[1].color
+		},
+		{
+			.p = vec2(c.x * hw + hw, hh - c.y * hh),
+			.uv = t.verts[2].uv,
+			.col = t.verts[2].color
+		}
+	};
+
+	if (v[1].p.y < v[0].p.y) { swap(v[0], v[1]); }
+	if (v[2].p.y < v[1].p.y) { swap(v[1], v[2]); }
+	if (v[1].p.y < v[0].p.y) { swap(v[0], v[1]); }
+
+	float total_dy = v[2].p.y - v[0].p.y;
+	if (total_dy <= 0.0f) {
+		return;
+	}
+
+	int32_t y_start = max((int32_t)ceilf(v[0].p.y - 0.5f), 0);
+	int32_t y_end   = min((int32_t)floorf(v[2].p.y - 0.5f), (int32_t)screen_size.y - 1);
+
+	gouraud2d_span_t base = {
+		.tex_w = t.texture->size.x,
+		.tex_h = t.texture->size.y,
+		.texels = t.texture->pixels,
+	};
+	bool lighter = blend_mode == RENDER_BLEND_LIGHTER;
+
+	for (int32_t y = y_start; y <= y_end; y++) {
+		float py = y + 0.5f;
+
+		float t_tl = (py - v[0].p.y) / total_dy;
+		vec2_t uv_left = vec2_lerp(v[0].uv, v[2].uv, t_tl);
+		vec4_t col_left = vec4_lerp(v[0].col, v[2].col, t_tl);
+		float x_left = lerp(v[0].p.x, v[2].p.x, t_tl);
+
+		vec2_t uv_right;
+		vec4_t col_right;
+		float x_right;
+		if (py < v[1].p.y) {
+			float t = (py - v[0].p.y) / (v[1].p.y - v[0].p.y);
+			uv_right = vec2_lerp(v[0].uv, v[1].uv, t);
+			col_right = vec4_lerp(v[0].col, v[1].col, t);
+			x_right = lerp(v[0].p.x, v[1].p.x, t);
+		}
+		else {
+			float t = (py - v[1].p.y) / (v[2].p.y - v[1].p.y);
+			uv_right = vec2_lerp(v[1].uv, v[2].uv, t);
+			col_right = vec4_lerp(v[1].col, v[2].col, t);
+			x_right = lerp(v[1].p.x, v[2].p.x, t);
+		}
+
+		if (x_left > x_right) {
+			swap(x_left, x_right);
+			swap(uv_left, uv_right);
+			swap(col_left, col_right);
+		}
+
+		int32_t x_s = max((int32_t)ceilf(x_left - 0.5f), 0);
+		int32_t x_e = min((int32_t)floorf(x_right - 0.5f), (int32_t)screen_size.x - 1);
+		float span_dx = x_right - x_left;
+		if (x_s > x_e || span_dx <= 0.0f) {
+			continue;
+		}
+
+		float inv_span = 1.0f / span_dx;
+		vec2_t duv = vec2_mulf(vec2_sub(uv_right, uv_left), inv_span);
+		vec4_t dcol = vec4_mulf(vec4_sub(col_right, col_left), inv_span);
+		float offset = (x_s + 0.5f) - x_left;
+
+		gouraud2d_span_t span = base;
+		span.screen_ptr = screen_buffer + screen_ppr * y + x_s;
+		span.line_len = x_e - x_s;
+		span.uv = vec2_add(uv_left, vec2_mulf(duv, offset));
+		span.duv = duv;
+		span.col = vec4_add(col_left, vec4_mulf(dcol, offset));
+		span.dcol = dcol;
+		if (lighter) {
+			raster_2d_gouraud_l(&span);
+		}
+		else {
+			raster_2d_gouraud_n(&span);
+		}
+	}
+}
+
 static ss_interpolants_t lerp_it(ss_vertex_t a, ss_vertex_t b, float t) {
 	return (ss_interpolants_t){
 		.z	 = lerp(a.z, b.z, t),
@@ -828,6 +1014,11 @@ void draw_tris(clip_tris_t t) {
 
 	if (is_flat && t.verts[0].color.w >= 0.999f) {
 		draw_tris_flat(t);
+		return;
+	}
+
+	if (view_2d && !depth_test_enabled && !depth_write_enabled) {
+		draw_tris_2d_gouraud(t);
 		return;
 	}
 
@@ -922,7 +1113,11 @@ void draw_tris(clip_tris_t t) {
 		for (int32_t i = 0; i <= line_len; i++) {
 			float depth_f = clamp(it_current.z * 0.5f + depth_bias, 0.0f, 1.0f);
 			uint32_t depth = (uint32_t)(depth_f * DEPTH_SCALE + 0.5f);
-			if ((!depth_test_enabled || depth <= (uint32_t)depth_ptr[i]) && it_current.q > 1e-6f) {
+			bool depth_pass = !depth_test_enabled ||
+				(depth_clear_only
+					? depth_ptr[i] == 0xFFFFu
+					: depth <= (uint32_t)depth_ptr[i]);
+			if (depth_pass && it_current.q > 1e-6f) {
 				float iq = fast_rcp(it_current.q);
 
 				vec2_t uv = vec2_mulf(it_current.uv_q, iq);

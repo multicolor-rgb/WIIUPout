@@ -114,6 +114,9 @@ void race_update(void) {
 	render_set_view(g.camera.position, g.camera.angle);
 	render_set_screen_position(g.camera.shake);
 
+#ifndef __WIIU__
+	scene_draw_sky(&g.camera);
+#endif
 	scene_draw(&g.camera);
 	render_set_cull_backface(false);
 	track_draw(&g.camera);
@@ -122,6 +125,9 @@ void race_update(void) {
 	ships_draw();
 	droid_draw(&g.droid);
 	weapons_draw();
+#ifdef __WIIU__
+	scene_draw_sky(&g.camera);
+#endif
 	particles_draw();
 
 	// Draw 2d

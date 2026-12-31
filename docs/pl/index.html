@@ -293,7 +293,7 @@
             <li>SZCZEGÓŁY: HIGH (pełny obraz), MEDIUM (mniejszy zasięg rysowania, połowa cząsteczek), LOW (mniejszy zasięg, brak cząsteczek i cieni statków). Fizyka, AI i broń bez zmian.</li>
             <li>Szybkie ścieżki renderera: płaskie nieprzezroczyste trójkąty, odrzucanie poza clip-space przed dzieleniem perspektywicznym, konfigurowalna daleka płaszczyzna i automatyczne zmniejszanie długich nagłówków napisów końcowych.</li>
             <li>PERFORMANCE MODE: preset tylko dla TV — bez wyjścia GamePada, tekstur strumieniowych GamePada, migawki czystej sceny i kopii lustra; GamePad nadal działa jako kontroler, a rozdzielczość i szczegóły bez zmian.</li>
-            <li>Renderer: wyspecjalizowane pętle spanów, 16-bitowa głębia fixed-point, szybki reciprocal i affine'owe blity 2D; migawka czystej sceny tylko w trybach CLEAN, a lustrzane wyjście czyta bezpośrednio z zablokowanego bufora.</li>
+            <li>Renderer: wyspecjalizowane pętle spanów, 16-bitowa głębia fixed-point, reciprocal z instrukcją <code>fres</code> Espresso, affine'owe blity 2D (także kolorowe UI) i niebo rysowane na końcu tylko w pustych pikselach głębi; migawka czystej sceny tylko w trybach CLEAN, a lustrzane wyjście czyta bezpośrednio z zablokowanego bufora.</li>
             <li>Letterbox / pillarbox 16:9 na każdym wyjściu.</li>
           </ul>
         </article>

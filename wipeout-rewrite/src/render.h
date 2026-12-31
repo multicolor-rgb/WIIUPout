@@ -51,6 +51,10 @@ void render_set_model_mat(mat4_t *m);
 void render_set_depth_write(bool enabled);
 void render_set_depth_test(bool enabled);
 void render_set_depth_offset(float offset);
+// Wii U software renderer: depth test passes only where the depth buffer is
+// still cleared (used to draw the sky after opaque geometry, only in pixels
+// no object has touched).
+void render_set_depth_clear_test(bool enabled);
 void render_set_screen_position(vec2_t pos);
 void render_set_blend_mode(render_blend_mode_t mode);
 void render_set_cull_backface(bool enabled);

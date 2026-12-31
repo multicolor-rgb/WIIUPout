@@ -133,13 +133,28 @@ void scene_update(void) {
 	}
 }
 
-void scene_draw(camera_t *camera) {
-	// Sky
+void scene_draw_sky(camera_t *camera) {
+#ifdef __WIIU__
+	// On Wii U the sky is drawn after the opaque scene, only into pixels whose
+	// depth is still at the clear value. This skips sky shading and colour
+	// writes for every pixel already covered by the track and objects.
+	render_set_blend_mode(RENDER_BLEND_NORMAL);
+	render_set_cull_backface(true);
+	render_set_depth_test(true);
 	render_set_depth_write(false);
+	render_set_depth_clear_test(true);
+#else
+	render_set_depth_write(false);
+#endif
 	mat4_set_translation(&sky_object->mat, vec3_add(camera->position, sky_offset));
 	object_draw(sky_object, &sky_object->mat);
+#ifdef __WIIU__
+	render_set_depth_clear_test(false);
+#endif
 	render_set_depth_write(true);
+}
 
+void scene_draw(camera_t *camera) {
 	// Objects
 
 	// Calculate the camera forward vector, so we can cull everything that's

@@ -210,10 +210,14 @@ In `render_software.c`:
 - Depth is a 16-bit fixed-point buffer cleared with `memset`; the fast path
   interpolates depth as 16.15 integer fixed point and never touches floats for
   the depth test.
-- Perspective-correct UV uses a fast reciprocal (bit-trick seed plus two
-  Newton-Raphson steps) instead of a full `fdiv` per visible pixel. Exact
+- Perspective-correct UV uses the Espresso `fres` reciprocal estimate plus
+  one Newton-Raphson step instead of a full `fdiv` per visible pixel. Exact
   `q == 1` stays exactly 1 so pixel-aligned 2D textures do not shift.
-- 2D HUD/menu sprites use an affine fast path with no depth or reciprocal.
+- 2D HUD/menu sprites — flat and coloured/Gouraud — use an affine fast path
+  with no depth or reciprocal.
+- On Wii U the sky is drawn after opaque geometry and only into pixels whose
+  depth is still at the clear value, avoiding sky shading/writes under the
+  track and objects.
 - Triangles whose vertices are all in front of the near plane skip the
   `clip_near()` copy; triangles entirely outside the clip-space planes are
   rejected before the perspective divide and sorting.
@@ -361,7 +365,8 @@ A detailed, illustrated list is on the [project site](https://multicolor-rgb.git
 - **Renderer and video options**: streamed software renderer, vsync off,
   runtime resolution (320×180 … 800×450), DETAILS LOW/MEDIUM/HIGH, renderer
   fast paths and clip-space culling; specialized flat-span loops, 16-bit
-  fixed-point depth, fast reciprocal and affine 2D blits.
+  fixed-point depth, `fres`-based reciprocal, affine 2D blits and a late
+  depth-clear-only sky pass.
 - **Performance mode and second-screen overhead**: TV-only preset that skips
   GamePad textures, clean-frame snapshots and mirror copies; clean snapshots
   are only taken in CLEAN modes and mirrored output reads the locked buffer
