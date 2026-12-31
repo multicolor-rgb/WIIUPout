@@ -86,6 +86,21 @@ static void toggle_vibration(menu_t *menu, int data) {
 	wiiu_setting_set_vibration(data);
 }
 
+static void toggle_auto_resolution(menu_t *menu, int data) {
+	(void)menu;
+	wiiu_setting_set_auto_resolution(data);
+}
+
+static void toggle_auto_throttle(menu_t *menu, int data) {
+	(void)menu;
+	wiiu_setting_set_auto_throttle(data);
+}
+
+static void toggle_touch_controls(menu_t *menu, int data) {
+	(void)menu;
+	wiiu_setting_set_touch_controls(data);
+}
+
 void wiiu_page_add_vibration_toggle(menu_page_t *page) {
 	menu_page_add_toggle(page, wiiu_settings.vibration != 0, i18n(STR_VIBRATION),
 		OPTS(opts_off_on), len(opts_off_on[0]), toggle_vibration);
@@ -110,6 +125,8 @@ void wiiu_page_display_init(menu_t *menu) {
 		OPTS(opts_screen_modes), len(opts_screen_modes[0]), toggle_screen_mode);
 	menu_page_add_toggle(page, wiiu_settings.resolution, i18n(STR_RENDER_RESOLUTION),
 		opts_resolutions, len(opts_resolutions), toggle_resolution);
+	menu_page_add_toggle(page, wiiu_settings.auto_resolution != 0, i18n(STR_AUTO_RESOLUTION),
+		OPTS(opts_off_on), len(opts_off_on[0]), toggle_auto_resolution);
 	menu_page_add_toggle(page, wiiu_settings.detail, i18n(STR_DETAILS),
 		OPTS(opts_details), len(opts_details[0]), toggle_detail);
 }
@@ -125,4 +142,14 @@ void wiiu_page_gyro_init(menu_t *menu) {
 	menu_page_add_toggle(page, wiiu_settings.gyro_invert, i18n(STR_INVERT_AXIS),
 		OPTS(opts_off_on), len(opts_off_on[0]), toggle_gyro_invert);
 	menu_page_add_button(page, 0, i18n(STR_RECENTER_GYRO), button_gyro_recenter);
+}
+
+void wiiu_page_gamepad_init(menu_t *menu) {
+	menu_page_t *page = menu_push(menu, i18n(STR_GAMEPAD), NULL);
+	setup_options_page(page);
+
+	menu_page_add_toggle(page, wiiu_settings.touch_controls != 0, i18n(STR_TOUCH_CONTROLS),
+		OPTS(opts_off_on), len(opts_off_on[0]), toggle_touch_controls);
+	menu_page_add_toggle(page, wiiu_settings.auto_throttle != 0, i18n(STR_AUTO_THROTTLE),
+		OPTS(opts_off_on), len(opts_off_on[0]), toggle_auto_throttle);
 }

@@ -319,6 +319,5 @@ void race_unpause(void) {
 #ifdef __WIIU__
 	platform_rumble_stop();
 	platform_gyro_recenter();
-	platform_flush_settings();
 #endif
 }

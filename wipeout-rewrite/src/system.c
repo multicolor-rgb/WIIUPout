@@ -6,6 +6,7 @@
 #include "utils.h"
 
 #include "wipeout/game.h"
+#include "wipeout/sfx.h"
 
 static double time_real;
 static double time_scaled;
@@ -43,6 +44,7 @@ void system_update(void) {
 		cycle_time -= 3600 * M_PI;
 	}
 	
+	sfx_update();
 	render_frame_prepare();
 	
 	game_update();

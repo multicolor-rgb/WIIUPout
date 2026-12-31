@@ -12,11 +12,11 @@ packaged as `WIIUpout.wuhb` for Aroma. **Port author: gramodrana.**
 Based on wipeout-rewrite by **Dominic Szablewski (phoboslab)**, upstream commit
 [`b425ecb`](https://github.com/phoboslab/wipeout-rewrite/commit/b425ecb3b3250e4fdcb4462b72c3fb9679a1eb59).
 
-| Title screen | Race (Polish UI) |
-|---|---|
-| ![Title screen](docs/assets/screenshots/01_title.webp) | ![Race with Polish HUD](docs/assets/screenshots/07_race_pl.webp) |
+| Title screen | Race (Polish UI) | Race with visible ship |
+|---|---|---|
+| ![Title screen](docs/assets/screenshots/01_title.webp) | ![Race with Polish HUD](docs/assets/screenshots/07_race_pl.webp) | ![External race camera with the AG Systems ship on track](docs/assets/screenshots/11_race_ship.webp) |
 
-More screenshots: [project site](https://multicolor-rgb.github.io/WIIUPout/#screenshots) · [Polish version](README.pl.md).
+More screenshots, including the menu ship model and the new options pages: [project site](https://multicolor-rgb.github.io/WIIUPout/#screenshots) · [Polish version](README.pl.md).
 
 ## Installation
 
@@ -53,7 +53,8 @@ untouched. `wiiu_settings.dat` (port options) sits next to `save.dat` (records).
   [Building](#building).
 - `assets/` — icon and TV/DRC splash screens.
 - `deploy.sh` — FTP upload with `curl -T`.
-- `tools/make_assets.py` — generator for the icon, splash screens and title art.
+- `img/` — source art for the icon (`ikona.jpeg`) and boot screens (`boot.jpeg`).
+- `tools/make_assets.py` — builds the icon, splash screens and title art from `img/`.
 - `docs/` — bilingual GitHub Pages site (EN at `/`, PL at `/pl/`).
 
 ## Wii U features
@@ -94,6 +95,12 @@ native Wii U TV mode. A change takes effect on the next frame, without a
 restart. HUD and menus use the logical 400×225 layout and scale proportionally,
 so they do not shrink at higher resolutions.
 
+`AUTO RESOLUTION` (default `OFF`) treats the selected resolution as a maximum
+and steps down by one level when the average frame time exceeds about 26 ms,
+then steps back up when it stays below about 17.5 ms. Because the streaming
+textures are already max-sized, changes apply on the fly without a restart or
+audio interruption.
+
 `DETAILS` changes only the graphics layer (physics, collisions, AI and weapons
 are unchanged):
 
@@ -121,15 +128,16 @@ instead of first copying the whole frame.
 
 ### Settings and texture changes without menu hitches
 
-- Option toggles only mark `wiiu_settings.dat` dirty. The file is written on
-  safe transitions: leaving the pause menu, scene changes, background and exit
-  — never while browsing or toggling options, so no SD card write blocks the
-  menu input.
-- Resolution changes are deferred to safe points (leaving the pause menu,
-  scene changes) and recreate the streaming textures once at the new size, so
-  stepping through resolution values in the menu does not allocate/destroy GPU
-  textures per keypress. GamePad streaming textures stay allocated even in
-  performance mode, so toggling performance mode only switches output paths.
+- Option toggles only update the in-memory settings and queue a snapshot. A
+  low-priority SDL thread writes `wiiu_settings.dat`; background and exit wait
+  for that queue only after audio and rendering are stopped. No menu input,
+  pause transition or scene change blocks on SD card I/O.
+- Streaming textures are allocated once at the maximum size (800×450).
+  Resolution changes only alter the logical render size and presented
+  sub-rect, so they take effect on the next frame in the menu and pause without
+  allocating/destroying GPU textures or interrupting audio. Output layout is
+  latched per frame, and TV/GamePad enable calls run only on actual changes,
+  plus a re-assert after init and HOME return.
 
 ### Gyro steering
 
@@ -165,6 +173,19 @@ Shields block hits and rumble. Vibration stops immediately when the option is
 turned off, on pause, race end, scene change and when the app goes to the
 background.
 
+### GamePad touch, auto throttle and screenshots
+
+- **`TOUCH CONTROLS`** (under `OPTIONS > GAMEPAD` and in pause, off by
+  default) enables GamePad touchscreen gestures: swipe left/right/up/down to
+  navigate menus, tap to confirm/select, and long-press (~0.55 s) to go back.
+  Touch is ignored while actively piloting, so it never interferes with a race.
+- **`AUTO THROTTLE`** (off by default) keeps full thrust applied during a race;
+  steering and airbrakes are unchanged.
+- **`SCREENSHOT`** (in the pause menu) saves the current frame as a 24-bit BMP
+  under `sd:/wiiu/apps/WIIUpout/saves/screenshots/` (`shot_000.bmp`,
+  `shot_001.bmp`, …). The file is written at the end of the current frame; a
+  short rumble pulse confirms it when vibration is enabled.
+
 ### Polish language
 
 The game has an optional Polish interface. The `LANGUAGE` switch
@@ -185,11 +206,12 @@ without a restart. English is active by default.
 ### Saves and migration
 
 - WIIUpout settings (screens, resolution, details, gyro, language, vibration,
-  performance mode) live in a separate `wiiu_settings.dat`; the progress and
-  records file `save.dat` keeps its old layout. `wiiu_settings.dat` is format
-  version 4; version 1, 2 and 3 files are migrated on first launch without
-  losing settings (for version 1 the language becomes `ENGLISH`; vibration is
-  `OFF` in v1/v2; performance mode is `OFF` in all migrated files).
+  performance mode, auto resolution, auto throttle, touch controls) live in a
+  separate `wiiu_settings.dat`; the progress and records file `save.dat` keeps
+  its old layout. `wiiu_settings.dat` is format version 5; versions 1–4 are
+  migrated on first launch without losing settings (for version 1 the language
+  becomes `ENGLISH`; vibration is `OFF` in v1/v2; performance mode is `OFF` in
+  migrations from before v4; the new v5 options are `OFF`).
 - New save folder: `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logical
   `sd:/wiiu/apps/WIIUpout/saves/`).
 - On first launch, files from the old
@@ -331,7 +353,7 @@ wipeout-rewrite) into `content/wipeout/`; the included
 `content/wipeout/game_data_goes_here.txt` explains the layout. The release WUHB
 is built this way.
 
-Icon, splash screens and title art are generated by:
+Icon, splash screens and title art are built from the source images in `img/` by:
 
 ```sh
 python3 tools/make_assets.py
@@ -383,17 +405,21 @@ A detailed, illustrated list is on the [project site](https://multicolor-rgb.git
 - **Performance mode and second-screen overhead**: TV-only preset that skips
   clean-frame snapshots and mirror copies; clean snapshots are only taken in
   CLEAN modes outside overlays and mirrored output reads the locked buffer
-  directly. Resolution changes are deferred to pause-exit/scene changes,
-  performance mode does not reallocate textures, and settings writes happen
-  only at safe transitions instead of hitting the SD card on every toggle.
+  directly. Streaming textures stay at max size so resolution changes apply
+  immediately without reallocating them, and settings are written by a
+  background thread instead of blocking menu/pause transitions.
 - **Gyro steering**: OFF / HYBRID / GYRO ONLY, sensitivity, axis inversion,
   recenter on L3.
 - **GamePad rumble**: optional vibration for impacts, collisions, weapons and
   electric damage.
 - **Polish localisation**: EN/PL string table, `font_pl.h` glyph atlas,
   translated menus, HUD, title screen and options pages.
-- **New options and pause pages**: LANGUAGE, DISPLAY, GYRO, VIBRATION.
-- **Settings and saves**: `wiiu_settings.dat` v4 with v1/v2/v3 migration, new
+- **New options and pause pages**: LANGUAGE, DISPLAY, GYRO, GAMEPAD, VIBRATION,
+  SCREENSHOT.
+- **GamePad touch, auto throttle, auto resolution and screenshots**: touchscreen
+  menu gestures, automatic thrust during races, dynamic resolution drops below
+  the selected maximum, and BMP frame capture to the SD card.
+- **Settings and saves**: `wiiu_settings.dat` v5 with v1–v4 migration, new
   save folder and one-time copy of old saves.
 - **Title screen and intro**: custom WIIUpout title art; MPEG intro skipped on
   Wii U because `pl_mpeg` was unstable on Espresso.

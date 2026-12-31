@@ -13,6 +13,7 @@
 #include "i18n.h"
 #include "race.h"
 #ifdef __WIIU__
+#include "../platform.h"
 #include "wiiu_options.h"
 #endif
 
@@ -100,6 +101,18 @@ static void button_gyro(menu_t *menu, int data) {
 	(void)data;
 	wiiu_page_gyro_init(menu);
 }
+
+static void button_gamepad(menu_t *menu, int data) {
+	(void)data;
+	wiiu_page_gamepad_init(menu);
+}
+
+static void button_screenshot(menu_t *menu, int data) {
+	(void)menu;
+	(void)data;
+	platform_request_screenshot();
+	platform_rumble(0.35f, 0.10f);
+}
 #endif
 
 menu_t *pause_menu_init(void) {
@@ -114,6 +127,8 @@ menu_t *pause_menu_init(void) {
 #ifdef __WIIU__
 	menu_page_add_button(page, 0, i18n(STR_DISPLAY), button_display);
 	menu_page_add_button(page, 0, i18n(STR_GYRO), button_gyro);
+	menu_page_add_button(page, 0, i18n(STR_GAMEPAD), button_gamepad);
+	menu_page_add_button(page, 0, i18n(STR_SCREENSHOT), button_screenshot);
 	wiiu_page_add_vibration_toggle(page);
 #endif
 	return ingame_menu;

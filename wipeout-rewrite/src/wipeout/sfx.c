@@ -11,6 +11,12 @@
 
 #define DOPPLER_SHIFT_INTENSITY (1.0/524288.0)
 
+// Music is decoded on the main thread into this ring buffer. The audio callback
+// only copies already-decoded samples, so it never touches the filesystem or
+// waits for SD card I/O. Eight QOA frames are roughly one second of audio.
+#define MUSIC_RING_FRAMES 8
+#define MUSIC_MIX_CHUNK_FRAMES 128
+
 typedef struct {
 	int16_t *samples;
 	uint32_t len;
@@ -26,9 +32,18 @@ typedef struct {
 	uint32_t buffer_len;
 	uint8_t *buffer;
 
-	uint32_t sample_data_pos;
-	uint32_t sample_data_len;
+	// Decoded frame staging (main thread only).
+	uint32_t frame_len;
+	uint32_t frame_pos;
 	short *sample_data;
+
+	// Decoded PCM ring shared with the audio callback (interleaved samples).
+	short *ring;
+	uint32_t ring_capacity;
+	uint32_t ring_read;
+	uint32_t ring_write;
+	uint32_t ring_count;
+
 	sfx_music_mode_t mode;
 } music_decoder_t;
 
@@ -52,12 +67,71 @@ static sfx_t *nodes;
 static music_decoder_t *music;
 static void (*external_mix_cb)(float *, uint32_t len) = NULL;
 
+// The main thread modifies the ring while holding the platform audio device
+// lock (SDL_LockAudioDevice on Wii U / SDL), which guarantees the audio
+// callback is not running concurrently. The callback itself only reads the
+// ring, so it can never spin waiting on the main thread (no priority inversion
+// deadlock on Wii U).
+static void music_ring_clear(void) {
+	platform_audio_lock();
+	music->ring_read = 0;
+	music->ring_write = 0;
+	music->ring_count = 0;
+	platform_audio_unlock();
+}
+
+static uint32_t music_ring_free(void) {
+	platform_audio_lock();
+	uint32_t free_samples = music->ring_capacity - music->ring_count;
+	platform_audio_unlock();
+	return free_samples;
+}
+
+static void music_ring_write(const short *samples, uint32_t count) {
+	if (count == 0) {
+		return;
+	}
+	platform_audio_lock();
+	uint32_t capacity = music->ring_capacity;
+	uint32_t available = capacity - music->ring_count;
+	if (count > available) {
+		count = available;
+	}
+	uint32_t first = min(count, capacity - music->ring_write);
+	memcpy(&music->ring[music->ring_write], samples, first * sizeof(short));
+	if (count > first) {
+		memcpy(&music->ring[0], samples + first, (count - first) * sizeof(short));
+	}
+	music->ring_write = (music->ring_write + count) % capacity;
+	music->ring_count += count;
+	platform_audio_unlock();
+}
+
+// Called from the audio callback only. Concurrency with the main thread is
+// excluded by the platform audio device lock used above.
+static uint32_t music_ring_read(short *samples, uint32_t max_count) {
+	uint32_t read = min(max_count, music->ring_count);
+	if (read > 0) {
+		uint32_t capacity = music->ring_capacity;
+		uint32_t first = min(read, capacity - music->ring_read);
+		memcpy(samples, &music->ring[music->ring_read], first * sizeof(short));
+		if (read > first) {
+			memcpy(samples + first, &music->ring[0], (read - first) * sizeof(short));
+		}
+		music->ring_read = (music->ring_read + read) % capacity;
+		music->ring_count -= read;
+	}
+	return read;
+}
+
 void sfx_load(void) {
 	// Init decode buffer for music
 	uint32_t channels = 2;
 	music = mem_bump(sizeof(music_decoder_t));
 	music->buffer = mem_bump(QOA_FRAME_SIZE(channels, QOA_SLICES_PER_FRAME));
-	music->sample_data = mem_bump(channels * QOA_FRAME_LEN * sizeof(short) * 2);
+	music->sample_data = mem_bump(channels * QOA_FRAME_LEN * sizeof(short));
+	music->ring_capacity = MUSIC_RING_FRAMES * QOA_FRAME_LEN * channels;
+	music->ring = mem_bump(music->ring_capacity * sizeof(short));
 	music->qoa.channels = channels;
 	music->mode = SFX_MUSIC_RANDOM;
 	music->file = NULL;
@@ -229,31 +303,45 @@ void sfx_set_position(sfx_t *sfx, vec3_t pos, vec3_t vel, float volume) {
 
 // Music
 
-uint32_t sfx_music_decode_frame(void) {
+static uint32_t sfx_music_decode_frame(void) {
+	music->frame_len = 0;
+	music->frame_pos = 0;
 	if (!music->file) {
 		return 0;
 	}
 	music->buffer_len = fread(music->buffer, 1, qoa_max_frame_size(&music->qoa), music->file);
+	if (!music->buffer_len) {
+		return 0;
+	}
 
-	uint32_t frame_len;
-	qoa_decode_frame(music->buffer, music->buffer_len, &music->qoa, music->sample_data, &frame_len);
-	music->sample_data_pos = 0;
-	music->sample_data_len = frame_len;
+	uint32_t frame_len = 0;
+	uint32_t frame_size = qoa_decode_frame(
+		music->buffer, music->buffer_len, &music->qoa, music->sample_data, &frame_len
+	);
+	if (!frame_size) {
+		return 0;
+	}
+	music->frame_len = frame_len;
+	music->frame_pos = 0;
 	return frame_len;
 }
 
 void sfx_music_rewind(void) {
-	fseek(music->file, music->first_frame_pos, SEEK_SET);
-	music->sample_data_len = 0;
-	music->sample_data_pos = 0;
+	if (music->file) {
+		fseek(music->file, music->first_frame_pos, SEEK_SET);
+	}
+	music->frame_len = 0;
+	music->frame_pos = 0;
 }
 
-void sfx_music_open(char *path) {
+static void sfx_music_open(char *path) {
 	if (music->file) {
 		fclose(music->file);
 		music->file = NULL;
 	}
-	
+	music->frame_len = 0;
+	music->frame_pos = 0;
+
 	FILE *file = platform_open_asset(path, "rb");
 	if (!file) {
 		return;
@@ -282,13 +370,12 @@ void sfx_music_open(char *path) {
 	music->qoa = qoa;
 	music->first_frame_pos = first_frame_pos;
 	music->file = file;
-	music->sample_data_len = 0;
-	music->sample_data_pos = 0;
 }
 
 void sfx_music_play(uint32_t index) {
 	error_if(index >= len(def.music), "Invalid music index");
 	if (index == music->track_index) {
+		music_ring_clear();
 		sfx_music_rewind();
 		return;
 	}
@@ -296,11 +383,80 @@ void sfx_music_play(uint32_t index) {
 	printf("open music track %s\n", def.music[index].name);
 
 	music->track_index = index;
+	music_ring_clear();
 	sfx_music_open(def.music[index].path);
 }
 
 void sfx_music_mode(sfx_music_mode_t mode) {
 	music->mode = mode;
+}
+
+// Called at the end of a track, after decoding returned EOF. The old track's
+// remaining samples stay in the ring, so the next track is appended seamlessly.
+static bool sfx_music_advance(void) {
+	sfx_music_mode_t mode = music->mode;
+	if (mode == SFX_MUSIC_LOOP) {
+		sfx_music_rewind();
+		return music->file != NULL;
+	}
+	if (mode != SFX_MUSIC_RANDOM && mode != SFX_MUSIC_SEQUENTIAL) {
+		return false;
+	}
+
+	uint32_t next_index;
+	if (mode == SFX_MUSIC_RANDOM) {
+		next_index = rand_int(0, len(def.music));
+	}
+	else {
+		next_index = (music->track_index + 1) % len(def.music);
+	}
+	music->track_index = next_index;
+	printf("open music track %s\n", def.music[next_index].name);
+	sfx_music_open(def.music[next_index].path);
+	return music->file != NULL;
+}
+
+// Decode ahead on the main thread. This runs every frame (including while the
+// race is paused), so the audio callback never has to read files or decode.
+void sfx_update(void) {
+	if (!music || music->mode == SFX_MUSIC_PAUSED) {
+		return;
+	}
+
+	const uint32_t channels = music->qoa.channels;
+	for (int guard = 0; guard < 32; guard++) {
+		if (music->frame_len == 0) {
+			if (!music->file) {
+				break;
+			}
+			if (!sfx_music_decode_frame()) {
+				if (!sfx_music_advance()) {
+					break;
+				}
+				if (!sfx_music_decode_frame()) {
+					break;
+				}
+			}
+		}
+
+		uint32_t total = music->frame_len * channels;
+		uint32_t remaining = total - music->frame_pos;
+		uint32_t free_samples = music_ring_free();
+		if (free_samples < 2) {
+			break;
+		}
+		uint32_t take = min(remaining, free_samples);
+		take &= ~1u; // keep stereo frames aligned
+		if (take == 0) {
+			break;
+		}
+		music_ring_write(music->sample_data + music->frame_pos, take);
+		music->frame_pos += take;
+		if (music->frame_pos >= total) {
+			music->frame_len = 0;
+			music->frame_pos = 0;
+		}
+	}
 }
 
 
@@ -332,8 +488,6 @@ void sfx_stereo_mix(float *buffer, uint32_t len) {
 		}
 	}
 
-	uint32_t music_src_index = music->sample_data_pos * music->qoa.channels;
-
 	for (int i = 0; i < len; i += 2) {
 		float left = 0;
 		float right = 0;
@@ -364,32 +518,25 @@ void sfx_stereo_mix(float *buffer, uint32_t len) {
 			}
 		}
 
-		left *= save.sfx_volume;
-		right *= save.sfx_volume;
+		buffer[i+0] = left * save.sfx_volume;
+		buffer[i+1] = right * save.sfx_volume;
+	}
 
-		// Mix in music
-		if (music->mode != SFX_MUSIC_PAUSED && music->file) {
-			if (music->sample_data_len - music->sample_data_pos == 0) {
-				if (!sfx_music_decode_frame()) {
-					if (music->mode == SFX_MUSIC_RANDOM) {
-						sfx_music_play(rand_int(0, len(def.music)));
-					}
-					else if (music->mode == SFX_MUSIC_SEQUENTIAL) {
-						sfx_music_play((music->track_index + 1) % len(def.music));
-					}
-					else if (music->mode == SFX_MUSIC_LOOP) {
-						sfx_music_rewind();
-					}
-					sfx_music_decode_frame();
-				}
-				music_src_index = 0;
+	// Mix in already-decoded music from the ring. No file I/O or decoding
+	// happens here: everything was prepared by sfx_update() on the main thread.
+	if (music->mode != SFX_MUSIC_PAUSED) {
+		short scratch[MUSIC_MIX_CHUNK_FRAMES * 2];
+		uint32_t done = 0;
+		while (done < len) {
+			uint32_t want = min(len - done, (uint32_t)(sizeof(scratch) / sizeof(scratch[0])));
+			uint32_t read = music_ring_read(scratch, want);
+			for (uint32_t i = 0; i < read; i++) {
+				buffer[done + i] += (scratch[i] / 32768.0f) * save.music_volume;
 			}
-			left += (music->sample_data[music_src_index++] / 32768.0) * save.music_volume;
-			right += (music->sample_data[music_src_index++] / 32768.0) * save.music_volume;
-			music->sample_data_pos++;
+			if (read < want) {
+				break;
+			}
+			done += read;
 		}
-
-		buffer[i+0] = left;
-		buffer[i+1] = right;
 	}
 }

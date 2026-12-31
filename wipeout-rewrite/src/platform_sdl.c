@@ -236,6 +236,18 @@ void platform_set_audio_mix_cb(void (*cb)(float *buffer, uint32_t len)) {
 	SDL_PauseAudioDevice(audio_device, 0);
 }
 
+void platform_audio_lock(void) {
+	if (audio_device) {
+		SDL_LockAudioDevice(audio_device);
+	}
+}
+
+void platform_audio_unlock(void) {
+	if (audio_device) {
+		SDL_UnlockAudioDevice(audio_device);
+	}
+}
+
 
 bool platform_asset_exists(const char *name) {
 	char *path = strcat(strcpy(temp_path, path_assets), name);

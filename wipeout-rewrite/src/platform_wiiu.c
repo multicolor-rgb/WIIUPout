@@ -88,11 +88,30 @@ static int render_width = WIIU_BASE_WIDTH;
 static int render_height = WIIU_BASE_HEIGHT;
 static int current_resolution = WIIU_RES_400X225;
 static bool resolution_pending = false;
-static bool video_changes_requested = false;
+static int pending_effective_resolution = -1;
+static uint64_t auto_res_frame_start = 0;
+static double auto_res_frame_time = 0.0;
+static int auto_res_frame_count = 0;
+static int auto_res_slow_windows = 0;
+static int auto_res_fast_windows = 0;
+static bool screenshot_requested = false;
+
+// All streaming textures are allocated once at WIIU_MAX_WIDTH x WIIU_MAX_HEIGHT.
+// Resolution changes only alter the logical render size and the presented
+// source rectangle, so changing options never allocates/destroys GPU textures.
+static SDL_mutex *settings_mutex = NULL;
+static SDL_cond *settings_cond = NULL;
+static SDL_Thread *settings_writer = NULL;
+static bool settings_writer_running = false;
 static bool settings_dirty = false;
+static bool settings_quit = false;
+static uint64_t settings_queued_generation = 0;
+static uint64_t settings_saved_generation = 0;
+static wiiu_settings_t settings_pending;
+static SDL_mutex *storage_mutex = NULL;
 
 // One locked streaming texture is the software renderer target. The other
-// output (when active) is fed with SDL_UpdateTexture from a CPU copy.
+// output (when active) is fed from a CPU copy.
 static void *screenbuffer_pixels = NULL;
 static int32_t screenbuffer_pitch = WIIU_BASE_WIDTH * (int32_t)sizeof(rgba_t);
 static bool screenbuffer_locked = false;
@@ -106,6 +125,16 @@ static rgba_t clean_pixels[WIIU_MAX_WIDTH * WIIU_MAX_HEIGHT]
 static bool frame_has_clean = false;
 static bool frame_overlay_active = false;
 
+// Output layout is latched once per frame in platform_prepare_frame(). The
+// input-driven settings change mid-frame, but a frame must be rendered and
+// presented with one consistent target/layout.
+static output_kind_t frame_tv_kind = OUTPUT_OFF;
+static output_kind_t frame_pad_kind = OUTPUT_OFF;
+static wiiu_target_t *frame_primary_target = NULL;
+static bool output_tv_enabled = false;
+static bool output_pad_enabled = false;
+static bool output_reassert_pending = true;
+
 static SDL_Joystick *joysticks[WIIU_MAX_JOYSTICKS];
 static int joysticks_len = 0;
 static bool joysticks_dirty = false;
@@ -114,6 +143,11 @@ static VPADStatus vpad_latest;
 static bool vpad_l3_was_down = false;
 static bool vpad_has_state = false;
 static bool vpad_has_angle = false;
+static bool touch_was_down = false;
+static bool touch_gesture_consumed = false;
+static uint16_t touch_start_x = 0;
+static uint16_t touch_start_y = 0;
+static double touch_start_time = 0.0;
 static bool gyro_recenter_pending = true;
 static bool gyro_race_active = false;
 static float gyro_neutral = 0.0f;
@@ -155,15 +189,6 @@ vec2i_t wiiu_resolution_size(int resolution) {
 	return vec2i(resolution_table[resolution].width, resolution_table[resolution].height);
 }
 
-static int resolution_index_for_size(int width, int height) {
-	for (int i = 0; i < WIIU_RES_COUNT; i++) {
-		if (resolution_table[i].width == width && resolution_table[i].height == height) {
-			return i;
-		}
-	}
-	return WIIU_RES_400X225;
-}
-
 float wiiu_draw_distance(void) {
 	switch (wiiu_settings.detail) {
 		case WIIU_DETAIL_LOW:    return 40000.0f;
@@ -188,6 +213,7 @@ bool wiiu_shadows_enabled(void) {
 
 // v1, v2 and v3 share the same 20-byte layout (v2/v3 reuse reserved bytes).
 _Static_assert(sizeof(wiiu_settings_v3_t) == 20, "wiiu_settings_v3_t layout changed");
+_Static_assert(sizeof(wiiu_settings_v4_t) == 24, "wiiu_settings_v4_t layout changed");
 _Static_assert(sizeof(wiiu_settings_t) == 24, "wiiu_settings_t layout changed");
 
 static void settings_set_defaults(void) {
@@ -204,6 +230,9 @@ static void settings_set_defaults(void) {
 	wiiu_settings.language = LANG_EN;
 	wiiu_settings.vibration = 0;
 	wiiu_settings.performance = 0;
+	wiiu_settings.auto_resolution = 0;
+	wiiu_settings.auto_throttle = 0;
+	wiiu_settings.touch_controls = 0;
 }
 
 static bool settings_base_fields_valid(
@@ -226,7 +255,10 @@ static bool settings_fields_valid(const wiiu_settings_t *s) {
 			s->gyro_mode, s->gyro_sensitivity, s->gyro_invert) &&
 		s->language < LANG_COUNT &&
 		s->vibration <= 1 &&
-		s->performance <= 1;
+		s->performance <= 1 &&
+		s->auto_resolution <= 1 &&
+		s->auto_throttle <= 1 &&
+		s->touch_controls <= 1;
 }
 
 
@@ -306,7 +338,9 @@ static bool migrate_legacy_file(const char *name) {
 	}
 
 	ensure_save_directory();
+	if (storage_mutex) SDL_LockMutex(storage_mutex);
 	file_store(current, bytes, (int32_t)length);
+	if (storage_mutex) SDL_UnlockMutex(storage_mutex);
 	mem_temp_free(bytes);
 	printf("save: migrated legacy %s\n", name);
 	return true;
@@ -326,36 +360,116 @@ static bool resolve_save_path(const char *name, char *out_path, size_t out_size)
 	return false;
 }
 
-void wiiu_settings_save(void) {
+static void wiiu_settings_write(const wiiu_settings_t *source) {
+	wiiu_settings_t snapshot = *source;
+	snapshot.magic = WIIU_SETTINGS_MAGIC;
+	snapshot.version = WIIU_SETTINGS_VERSION;
+	snapshot.size = sizeof(snapshot);
+
 	char path[512];
-	ensure_save_directory();
-	wiiu_settings.magic = WIIU_SETTINGS_MAGIC;
-	wiiu_settings.version = WIIU_SETTINGS_VERSION;
-	wiiu_settings.size = sizeof(wiiu_settings);
 	snprintf(path, sizeof(path), "%s%s", SAVE_DIR_FS, SETTINGS_FILE_NAME);
-	file_store(path, &wiiu_settings, sizeof(wiiu_settings));
+	if (storage_mutex) SDL_LockMutex(storage_mutex);
+	ensure_save_directory();
+	file_store(path, &snapshot, sizeof(snapshot));
+	if (storage_mutex) SDL_UnlockMutex(storage_mutex);
 }
 
-// Option toggles only mark the settings dirty. Writing to the SD card inside
-// the input handler blocks the main thread and caused visible hitches whenever
-// an option was changed. The tiny settings file is written once after the
-// player stops changing options, and on background/exit.
-static void settings_mark_dirty(void) {
-	settings_dirty = true;
+void wiiu_settings_save(void) {
+	wiiu_settings_write(&wiiu_settings);
 }
 
-static void settings_flush_now(void) {
-	if (settings_dirty) {
+// All option toggles only update the in-memory settings and queue a snapshot.
+// A low-priority SDL thread writes the latest snapshot to the SD card, so no
+// input handler, pause transition or scene change ever blocks on filesystem I/O.
+static int SDLCALL settings_writer_main(void *data) {
+	(void)data;
+	SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+	SDL_LockMutex(settings_mutex);
+	for (;;) {
+		while (!settings_dirty && !settings_quit) {
+			SDL_CondWait(settings_cond, settings_mutex);
+		}
+		if (settings_quit && !settings_dirty) {
+			break;
+		}
+		wiiu_settings_t snapshot = settings_pending;
+		uint64_t generation = settings_queued_generation;
 		settings_dirty = false;
-		wiiu_settings_save();
+		SDL_UnlockMutex(settings_mutex);
+
+		wiiu_settings_write(&snapshot);
+
+		SDL_LockMutex(settings_mutex);
+		settings_saved_generation = generation;
+		SDL_CondBroadcast(settings_cond);
+		if (settings_quit && !settings_dirty) {
+			break;
+		}
 	}
+	SDL_UnlockMutex(settings_mutex);
+	return 0;
 }
 
-void platform_flush_settings(void) {
-	settings_flush_now();
-	// Safe point (pause exit / scene change): let the next frame apply a
-	// pending resolution change before any streaming texture is locked.
-	video_changes_requested = true;
+static void settings_start_async(void) {
+	if (!settings_mutex) {
+		settings_mutex = SDL_CreateMutex();
+	}
+	if (!settings_cond) {
+		settings_cond = SDL_CreateCond();
+	}
+	if (!settings_mutex || !settings_cond) {
+		printf("settings: async writer unavailable, saving synchronously\n");
+		return;
+	}
+	settings_writer = SDL_CreateThread(settings_writer_main, "settings-writer", NULL);
+	if (!settings_writer) {
+		printf("settings: could not start writer thread: %s\n", SDL_GetError());
+		return;
+	}
+	settings_writer_running = true;
+}
+
+static void settings_flush_blocking(void) {
+	if (!settings_writer_running || !settings_mutex || !settings_cond) {
+		return;
+	}
+	SDL_LockMutex(settings_mutex);
+	uint64_t target = settings_queued_generation;
+	while (settings_saved_generation < target) {
+		SDL_CondWait(settings_cond, settings_mutex);
+	}
+	SDL_UnlockMutex(settings_mutex);
+}
+
+static void settings_stop_async(void) {
+	if (!settings_writer_running) {
+		return;
+	}
+	settings_flush_blocking();
+	SDL_LockMutex(settings_mutex);
+	settings_quit = true;
+	SDL_CondSignal(settings_cond);
+	SDL_UnlockMutex(settings_mutex);
+	SDL_WaitThread(settings_writer, NULL);
+	settings_writer = NULL;
+	settings_writer_running = false;
+	SDL_DestroyCond(settings_cond);
+	SDL_DestroyMutex(settings_mutex);
+	settings_cond = NULL;
+	settings_mutex = NULL;
+}
+
+static void settings_mark_dirty(void) {
+	if (!settings_writer_running || !settings_mutex) {
+		wiiu_settings_save();
+		return;
+	}
+	SDL_LockMutex(settings_mutex);
+	settings_pending = wiiu_settings;
+	settings_queued_generation++;
+	settings_dirty = true;
+	SDL_CondSignal(settings_cond);
+	SDL_UnlockMutex(settings_mutex);
 }
 
 void wiiu_settings_load(void) {
@@ -370,13 +484,44 @@ void wiiu_settings_load(void) {
 			if (settings_fields_valid(&loaded)) {
 				wiiu_settings = loaded;
 			}
+			else if (loaded.magic == WIIU_SETTINGS_MAGIC &&
+				loaded.size == sizeof(wiiu_settings_v4_t) &&
+				loaded.version == WIIU_SETTINGS_VERSION_V4 &&
+				settings_base_fields_valid(loaded.screen_mode, loaded.resolution, loaded.detail,
+					loaded.gyro_mode, loaded.gyro_sensitivity, loaded.gyro_invert) &&
+				loaded.language < LANG_COUNT &&
+				loaded.vibration <= 1 &&
+				loaded.performance <= 1) {
+				// v4 has the same 24-byte size (three trailing padding
+				// bytes); new v5 options default to OFF.
+				wiiu_settings_t upgraded;
+				memset(&upgraded, 0, sizeof(upgraded));
+				upgraded.magic = WIIU_SETTINGS_MAGIC;
+				upgraded.version = WIIU_SETTINGS_VERSION;
+				upgraded.size = sizeof(upgraded);
+				upgraded.screen_mode = loaded.screen_mode;
+				upgraded.resolution = loaded.resolution;
+				upgraded.detail = loaded.detail;
+				upgraded.gyro_mode = loaded.gyro_mode;
+				upgraded.gyro_sensitivity = loaded.gyro_sensitivity;
+				upgraded.gyro_invert = loaded.gyro_invert;
+				upgraded.language = loaded.language;
+				upgraded.vibration = loaded.vibration;
+				upgraded.performance = loaded.performance;
+				upgraded.auto_resolution = 0;
+				upgraded.auto_throttle = 0;
+				upgraded.touch_controls = 0;
+				wiiu_settings = upgraded;
+				wiiu_settings_save();
+				printf("settings: migrated wiiu settings to v5 (auto options OFF)\n");
+			}
 			else {
 				printf("settings: invalid wiiu settings, using defaults\n");
 			}
 		}
 		else if (length == sizeof(wiiu_settings_v3_t)) {
-			// v1-v3 files have the old 20-byte layout. Migrate them to v4;
-			// performance mode was introduced in v4 and defaults to OFF.
+			// v1-v3 files have the old 20-byte layout. Migrate them to v5;
+			// performance mode (v4) and the v5 options default to OFF.
 			wiiu_settings_v3_t old;
 			memcpy(&old, bytes, sizeof(old));
 			if (old.magic == WIIU_SETTINGS_MAGIC &&
@@ -408,9 +553,12 @@ void wiiu_settings_load(void) {
 				// was introduced in v3 and defaults to OFF.
 				upgraded.vibration = (old.version == WIIU_SETTINGS_VERSION_V3) ? old.vibration : 0;
 				upgraded.performance = 0;
+				upgraded.auto_resolution = 0;
+				upgraded.auto_throttle = 0;
+				upgraded.touch_controls = 0;
 				wiiu_settings = upgraded;
 				wiiu_settings_save();
-				printf("settings: migrated wiiu settings to v4 (performance OFF)\n");
+				printf("settings: migrated wiiu settings to v5 (new options OFF)\n");
 			}
 			else {
 				printf("settings: invalid legacy wiiu settings, using defaults\n");
@@ -428,13 +576,13 @@ void wiiu_settings_load(void) {
 	vec2i_t size = wiiu_resolution_size(current_resolution);
 	render_width = size.x;
 	render_height = size.y;
-	printf("settings: screen %u, resolution %dx%d, detail %u, gyro %u, vibration %u, performance %u\n",
+	printf("settings: screen %u, resolution %dx%d, detail %u, gyro %u, vibration %u, performance %u, auto_res %u, auto_throttle %u, touch %u\n",
 		(unsigned)wiiu_settings.screen_mode, render_width, render_height,
 		(unsigned)wiiu_settings.detail, (unsigned)wiiu_settings.gyro_mode,
-		(unsigned)wiiu_settings.vibration, (unsigned)wiiu_settings.performance);
+		(unsigned)wiiu_settings.vibration, (unsigned)wiiu_settings.performance,
+		(unsigned)wiiu_settings.auto_resolution, (unsigned)wiiu_settings.auto_throttle,
+		(unsigned)wiiu_settings.touch_controls);
 }
-
-static void apply_screen_outputs(void);
 
 void wiiu_setting_set_screen_mode(int mode) {
 	if (mode < 0 || mode >= WIIU_SCREEN_MODE_COUNT) {
@@ -442,8 +590,7 @@ void wiiu_setting_set_screen_mode(int mode) {
 	}
 	wiiu_settings.screen_mode = (uint8_t)mode;
 	settings_mark_dirty();
-	// Outputs are re-applied in platform_end_frame after the frame's present,
-	// so the toggle itself does not touch GX2 display state mid-frame.
+	// The new layout is latched at the start of the next frame.
 }
 
 void wiiu_setting_set_resolution(int resolution) {
@@ -452,7 +599,10 @@ void wiiu_setting_set_resolution(int resolution) {
 	}
 	if (wiiu_settings.resolution != resolution || current_resolution != resolution) {
 		wiiu_settings.resolution = (uint8_t)resolution;
+		pending_effective_resolution = -1;
 		resolution_pending = true;
+		auto_res_slow_windows = 0;
+		auto_res_fast_windows = 0;
 		settings_mark_dirty();
 	}
 }
@@ -523,6 +673,44 @@ void wiiu_setting_set_performance(int enabled) {
 	settings_mark_dirty();
 }
 
+void wiiu_setting_set_auto_resolution(int enabled) {
+	enabled = enabled ? 1 : 0;
+	if (wiiu_settings.auto_resolution == enabled) {
+		return;
+	}
+	wiiu_settings.auto_resolution = (uint8_t)enabled;
+	pending_effective_resolution = -1;
+	if (!enabled) {
+		// Return to the selected resolution immediately when auto is disabled.
+		resolution_pending = true;
+	}
+	auto_res_slow_windows = 0;
+	auto_res_fast_windows = 0;
+	settings_mark_dirty();
+}
+
+void wiiu_setting_set_auto_throttle(int enabled) {
+	enabled = enabled ? 1 : 0;
+	if (wiiu_settings.auto_throttle == enabled) {
+		return;
+	}
+	wiiu_settings.auto_throttle = (uint8_t)enabled;
+	settings_mark_dirty();
+}
+
+void wiiu_setting_set_touch_controls(int enabled) {
+	enabled = enabled ? 1 : 0;
+	if (wiiu_settings.touch_controls == enabled) {
+		return;
+	}
+	wiiu_settings.touch_controls = (uint8_t)enabled;
+	if (!enabled) {
+		touch_was_down = false;
+		touch_gesture_consumed = false;
+	}
+	settings_mark_dirty();
+}
+
 
 // -----------------------------------------------------------------------------
 // Platform API: misc
@@ -580,9 +768,12 @@ uint8_t *platform_load_userdata(const char *name, uint32_t *bytes_read) {
 
 uint32_t platform_store_userdata(const char *name, void *bytes, int32_t len) {
 	char path[512];
-	ensure_save_directory();
 	snprintf(path, sizeof(path), "%s%s", SAVE_DIR_FS, name);
-	return file_store(path, bytes, len);
+	if (storage_mutex) SDL_LockMutex(storage_mutex);
+	ensure_save_directory();
+	uint32_t stored = file_store(path, bytes, len);
+	if (storage_mutex) SDL_UnlockMutex(storage_mutex);
+	return stored;
 }
 
 
@@ -637,6 +828,18 @@ void platform_set_audio_mix_cb(void (*cb)(float *buffer, uint32_t len)) {
 	audio_callback = cb;
 	if (audio_device != 0 && !in_background) {
 		SDL_PauseAudioDevice(audio_device, 0);
+	}
+}
+
+void platform_audio_lock(void) {
+	if (audio_device != 0) {
+		SDL_LockAudioDevice(audio_device);
+	}
+}
+
+void platform_audio_unlock(void) {
+	if (audio_device != 0) {
+		SDL_UnlockAudioDevice(audio_device);
 	}
 }
 
@@ -857,12 +1060,12 @@ static void platform_video_init(void) {
 	render_width = size.x;
 	render_height = size.y;
 
-	if (!recreate_source_textures(render_width, render_height)) {
+	if (!recreate_source_textures(WIIU_MAX_WIDTH, WIIU_MAX_HEIGHT)) {
 		return;
 	}
 
 	video_ready = true;
-	apply_screen_outputs();
+	output_reassert_pending = true;
 	printf("video: render resolution %dx%d, screen mode %u, performance %u\n",
 		render_width, render_height, (unsigned)wiiu_settings.screen_mode,
 		(unsigned)wiiu_settings.performance);
@@ -882,9 +1085,8 @@ static void platform_video_cleanup(void) {
 	screenbuffer_locked = false;
 }
 
-// Output layout for the current screen mode. CLEAN outputs fall back to the
-// full frame when a gameplay menu is visible or no clean snapshot was made.
-static void get_output_kinds(output_kind_t *tv_kind, output_kind_t *pad_kind) {
+// Requested output layout for the current screen mode (before CLEAN fallback).
+static void get_base_output_kinds(output_kind_t *tv_kind, output_kind_t *pad_kind) {
 	*tv_kind = OUTPUT_OFF;
 	*pad_kind = OUTPUT_OFF;
 
@@ -928,7 +1130,13 @@ static void get_output_kinds(output_kind_t *tv_kind, output_kind_t *pad_kind) {
 			*pad_kind = OUTPUT_FULL;
 			break;
 	}
+}
 
+// CLEAN outputs fall back to the full frame when a gameplay menu is visible or
+// no clean snapshot was made.
+static void get_frame_output_kinds(output_kind_t *tv_kind, output_kind_t *pad_kind) {
+	*tv_kind = frame_tv_kind;
+	*pad_kind = frame_pad_kind;
 	if (*tv_kind == OUTPUT_CLEAN && (frame_overlay_active || !frame_has_clean)) {
 		*tv_kind = OUTPUT_FULL;
 	}
@@ -937,17 +1145,37 @@ static void get_output_kinds(output_kind_t *tv_kind, output_kind_t *pad_kind) {
 	}
 }
 
-static void apply_screen_outputs(void) {
-	if (!video_ready) {
+// Newly enabled outputs are enabled before their first present. Disabling and
+// the re-assert after SDL's first present / HOME return happen after present,
+// so GX2 state is never touched while a frame is being drawn.
+static void outputs_enable_before_present(bool tv_on, bool pad_on, bool reassert) {
+	if (tv_on && (reassert || !output_tv_enabled)) {
+		GX2SetTVEnable(true);
+		output_tv_enabled = true;
+	}
+	if (pad_on && (reassert || !output_pad_enabled)) {
+		GX2SetDRCEnable(true);
+		output_pad_enabled = true;
+	}
+}
+
+static void outputs_apply_after_present(bool tv_on, bool pad_on, bool reassert) {
+	if (reassert) {
+		GX2SetTVEnable(tv_on);
+		GX2SetDRCEnable(pad_on);
+		output_tv_enabled = tv_on;
+		output_pad_enabled = pad_on;
+		output_reassert_pending = false;
 		return;
 	}
-	output_kind_t tv_kind, pad_kind;
-	get_output_kinds(&tv_kind, &pad_kind);
-
-	// SDL re-enables both outputs on the first present and after returning
-	// from the HOME menu, so this is also called after every present.
-	GX2SetTVEnable(tv_kind != OUTPUT_OFF);
-	GX2SetDRCEnable(pad_kind != OUTPUT_OFF);
+	if (!tv_on && output_tv_enabled) {
+		GX2SetTVEnable(false);
+		output_tv_enabled = false;
+	}
+	if (!pad_on && output_pad_enabled) {
+		GX2SetDRCEnable(false);
+		output_pad_enabled = false;
+	}
 }
 
 static wiiu_target_t *select_primary_target(void) {
@@ -972,52 +1200,210 @@ static wiiu_target_t *select_primary_target(void) {
 	}
 }
 
-static void apply_pending_resolution(void) {
-	if (!resolution_pending) {
+static void apply_render_resolution(int resolution) {
+	if (!video_ready || resolution < 0 || resolution >= WIIU_RES_COUNT) {
 		return;
 	}
-	resolution_pending = false;
 
-	vec2i_t size = wiiu_resolution_size(wiiu_settings.resolution);
+	vec2i_t size = wiiu_resolution_size(resolution);
+	current_resolution = resolution;
 	if (size.x == render_width && size.y == render_height) {
-		current_resolution = wiiu_settings.resolution;
 		return;
 	}
 
-	int old_width = render_width;
-	int old_height = render_height;
-	int requested = wiiu_settings.resolution;
-
-	if (!video_ready || !recreate_source_textures(size.x, size.y)) {
-		wiiu_settings.resolution = (uint8_t)resolution_index_for_size(old_width, old_height);
-		printf("video: resolution change failed, keeping %dx%d\n", old_width, old_height);
-		settings_mark_dirty();
-		return;
-	}
-
+	// Streaming textures are already max-sized; only the logical framebuffer
+	// dimensions change. This is safe at any frame boundary, including while
+	// the main menu or the pause menu is open.
 	render_width = size.x;
 	render_height = size.y;
-	current_resolution = requested;
 	render_set_screen_size(vec2i(render_width, render_height));
-	printf("video: render resolution changed to %dx%d\n", render_width, render_height);
+	printf("video: render resolution changed to %dx%d%s\n", render_width, render_height,
+		wiiu_settings.auto_resolution ? " (auto)" : "");
+}
+
+static void apply_pending_resolution(void) {
+	if (!video_ready) {
+		return;
+	}
+	if (resolution_pending) {
+		resolution_pending = false;
+		pending_effective_resolution = -1;
+		apply_render_resolution(wiiu_settings.resolution);
+		return;
+	}
+	if (pending_effective_resolution >= 0) {
+		int target = pending_effective_resolution;
+		pending_effective_resolution = -1;
+		apply_render_resolution(target);
+	}
+}
+
+// Dynamic resolution: when AUTO RESOLUTION is on, the selected resolution is
+// treated as a maximum and the effective size steps down while the averaged
+// frame time is too high, then recovers when there is headroom again.
+static void update_auto_resolution(double frame_seconds) {
+	if (!video_ready || !wiiu_settings.auto_resolution) {
+		auto_res_frame_time = 0.0;
+		auto_res_frame_count = 0;
+		auto_res_slow_windows = 0;
+		auto_res_fast_windows = 0;
+		return;
+	}
+	if (frame_seconds <= 0.0 || frame_seconds > 0.25) {
+		// Ignore stalls such as HOME transitions or scene loading.
+		return;
+	}
+
+	auto_res_frame_time += frame_seconds;
+	auto_res_frame_count++;
+	if (auto_res_frame_count < 24) {
+		return;
+	}
+
+	double average = auto_res_frame_time / (double)auto_res_frame_count;
+	auto_res_frame_time = 0.0;
+	auto_res_frame_count = 0;
+	int max_res = wiiu_settings.resolution;
+	if (max_res < 0 || max_res >= WIIU_RES_COUNT) {
+		max_res = WIIU_RES_400X225;
+	}
+
+	if (average > 0.026) {
+		auto_res_fast_windows = 0;
+		auto_res_slow_windows++;
+		if (auto_res_slow_windows >= 1 && current_resolution > 0) {
+			pending_effective_resolution = current_resolution - 1;
+			auto_res_slow_windows = 0;
+		}
+	}
+	else if (average < 0.0175) {
+		auto_res_slow_windows = 0;
+		auto_res_fast_windows++;
+		if (auto_res_fast_windows >= 3 && current_resolution < max_res) {
+			pending_effective_resolution = current_resolution + 1;
+			auto_res_fast_windows = 0;
+		}
+	}
+	else {
+		auto_res_slow_windows = 0;
+		auto_res_fast_windows = 0;
+	}
+}
+
+static void put_le16(uint8_t *dst, uint16_t value) {
+	dst[0] = (uint8_t)(value & 0xff);
+	dst[1] = (uint8_t)((value >> 8) & 0xff);
+}
+
+static void put_le32(uint8_t *dst, uint32_t value) {
+	dst[0] = (uint8_t)(value & 0xff);
+	dst[1] = (uint8_t)((value >> 8) & 0xff);
+	dst[2] = (uint8_t)((value >> 16) & 0xff);
+	dst[3] = (uint8_t)((value >> 24) & 0xff);
+}
+
+static void save_screenshot_bmp(const void *pixels, int32_t pitch) {
+	if (!pixels || render_width <= 0 || render_height <= 0) {
+		return;
+	}
+
+	char dir[512];
+	snprintf(dir, sizeof(dir), "%sscreenshots", SAVE_DIR_FS);
+	if (storage_mutex) SDL_LockMutex(storage_mutex);
+	ensure_save_directory();
+	(void)mkdir(dir, 0777);
+
+	char path[512];
+	bool found = false;
+	for (int i = 0; i < 1000; i++) {
+		snprintf(path, sizeof(path), "%s/shot_%03d.bmp", dir, i);
+		if (!file_exists(path)) {
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		printf("screenshot: no free filename\n");
+		if (storage_mutex) SDL_UnlockMutex(storage_mutex);
+		return;
+	}
+
+	const int width = render_width;
+	const int height = render_height;
+	const int row_stride = (width * 3 + 3) & ~3;
+	const uint32_t image_size = (uint32_t)row_stride * (uint32_t)height;
+	const uint32_t file_size = 54u + image_size;
+
+	uint8_t header[54];
+	memset(header, 0, sizeof(header));
+	header[0] = 'B';
+	header[1] = 'M';
+	put_le32(header + 2, file_size);
+	put_le32(header + 10, 54);
+	put_le32(header + 14, 40);
+	put_le32(header + 18, (uint32_t)width);
+	put_le32(header + 22, (uint32_t)height);
+	put_le16(header + 26, 1);
+	put_le16(header + 28, 24);
+	put_le32(header + 34, image_size);
+	put_le32(header + 38, 2835);
+	put_le32(header + 42, 2835);
+
+	uint8_t *row = malloc((size_t)row_stride);
+	FILE *file = row ? fopen(path, "wb") : NULL;
+	if (file) {
+		fwrite(header, 1, sizeof(header), file);
+		const uint8_t *src = (const uint8_t *)pixels;
+		for (int y = height - 1; y >= 0; y--) {
+			memset(row, 0, (size_t)row_stride);
+			const rgba_t *line = (const rgba_t *)(src + (size_t)y * (size_t)pitch);
+			for (int x = 0; x < width; x++) {
+				row[x * 3 + 0] = line[x].b;
+				row[x * 3 + 1] = line[x].g;
+				row[x * 3 + 2] = line[x].r;
+			}
+			fwrite(row, 1, (size_t)row_stride, file);
+		}
+		fclose(file);
+		printf("screenshot: saved %s\n", path);
+		OSReport("wipeout: screenshot saved %s\n", path);
+	}
+	else {
+		printf("screenshot: could not write %s\n", path);
+	}
+	free(row);
+	if (storage_mutex) SDL_UnlockMutex(storage_mutex);
+}
+
+void platform_request_screenshot(void) {
+	screenshot_requested = true;
 }
 
 static void platform_prepare_frame(void) {
 	rumble_tick();
-	if (video_changes_requested) {
-		video_changes_requested = false;
-		apply_pending_resolution();
-	}
+	apply_pending_resolution();
+	auto_res_frame_start = SDL_GetPerformanceCounter();
 
 	frame_has_clean = false;
 	frame_overlay_active = false;
 	screenbuffer_locked = false;
 	screenbuffer_pixels = fallback_pixels;
 	screenbuffer_pitch = render_width * (int32_t)sizeof(rgba_t);
-	primary_target = select_primary_target();
+	primary_target = NULL;
+	frame_primary_target = NULL;
+	frame_tv_kind = OUTPUT_OFF;
+	frame_pad_kind = OUTPUT_OFF;
 
-	if (!video_ready || !primary_target || !primary_target->full_texture) {
+	if (!video_ready) {
+		return;
+	}
+
+	get_base_output_kinds(&frame_tv_kind, &frame_pad_kind);
+	primary_target = select_primary_target();
+	frame_primary_target = primary_target;
+	if (!primary_target || !primary_target->full_texture) {
 		primary_target = NULL;
+		frame_primary_target = NULL;
 		return;
 	}
 
@@ -1032,18 +1418,18 @@ static void platform_prepare_frame(void) {
 
 static bool clean_output_enabled(void) {
 	// When a pause/results menu overlay is active, CLEAN outputs fall back to
-	// the full frame anyway, so a clean snapshot would be wasted work.
-	if (!video_ready || !screenbuffer_locked || wiiu_settings.performance || frame_overlay_active) {
+	// the full frame anyway, so a clean snapshot would be wasted work. Use the
+	// frame-latched layout so a mode change cannot alter this mid-frame.
+	if (!video_ready || !screenbuffer_locked || frame_overlay_active) {
 		return false;
 	}
-	switch (wiiu_settings.screen_mode) {
-		case WIIU_SCREEN_CLEAN_TV:
-			return tv_available;
-		case WIIU_SCREEN_CLEAN_PAD:
-			return pad_available;
-		default:
-			return false;
+	if (frame_tv_kind == OUTPUT_CLEAN && tv_available) {
+		return true;
 	}
+	if (frame_pad_kind == OUTPUT_CLEAN && pad_available) {
+		return true;
+	}
+	return false;
 }
 
 static void copy_locked_frame_to_packed(rgba_t *dst_pixels) {
@@ -1070,6 +1456,37 @@ void platform_capture_clean_frame(void) {
 
 void platform_set_overlay_active(bool active) {
 	frame_overlay_active = active;
+}
+
+// Copy the active logical frame into a max-size streaming texture. We lock the
+// whole texture (never a sub-rect: SDL's Wii U driver does not handle sub-rect
+// locks/flushes reliably) and copy rows because the logical row pitch may be
+// smaller than the full texture pitch.
+static void upload_full_texture(SDL_Texture *texture, const void *src_pixels, int32_t src_pitch) {
+	if (!texture || !src_pixels || render_width <= 0 || render_height <= 0) {
+		return;
+	}
+	void *dst_pixels = NULL;
+	int dst_pitch = 0;
+	if (SDL_LockTexture(texture, NULL, &dst_pixels, &dst_pitch) != 0 || !dst_pixels || dst_pitch <= 0) {
+		return;
+	}
+
+	const size_t row_bytes = (size_t)render_width * sizeof(rgba_t);
+	const uint8_t *src = (const uint8_t *)src_pixels;
+	uint8_t *dst = (uint8_t *)dst_pixels;
+	if ((size_t)src_pitch == row_bytes && (size_t)dst_pitch == row_bytes) {
+		memcpy(dst, src, row_bytes * (size_t)render_height);
+	}
+	else {
+		for (int y = 0; y < render_height; y++) {
+			memcpy(dst, src, row_bytes);
+			src += src_pitch;
+			dst += dst_pitch;
+		}
+	}
+	DCFlushRange(dst_pixels, (uint32_t)dst_pitch * (uint32_t)render_height);
+	SDL_UnlockTexture(texture);
 }
 
 static void present_target(wiiu_target_t *target, output_kind_t kind) {
@@ -1104,6 +1521,12 @@ static void present_target(wiiu_target_t *target, output_kind_t kind) {
 		dst_w = (int)((float)out_height * target_aspect + 0.5f);
 	}
 
+	SDL_Rect src = {
+		.x = 0,
+		.y = 0,
+		.w = render_width,
+		.h = render_height,
+	};
 	SDL_Rect dst = {
 		.x = (out_width - dst_w) / 2,
 		.y = (out_height - dst_h) / 2,
@@ -1114,65 +1537,71 @@ static void present_target(wiiu_target_t *target, output_kind_t kind) {
 	SDL_SetRenderDrawColor(target->renderer, 0, 0, 0, 255);
 	SDL_RenderClear(target->renderer);
 	if (kind != OUTPUT_BLANK && source) {
-		SDL_RenderCopy(target->renderer, source, NULL, &dst);
+		SDL_RenderCopy(target->renderer, source, &src, &dst);
 	}
 	SDL_RenderPresent(target->renderer);
 }
 
 static void platform_end_frame(void) {
-	if (!video_ready || !primary_target) {
+	if (!video_ready || !frame_primary_target) {
 		return;
 	}
 
+	wiiu_target_t *primary = frame_primary_target;
 	output_kind_t tv_kind, pad_kind;
-	get_output_kinds(&tv_kind, &pad_kind);
+	get_frame_output_kinds(&tv_kind, &pad_kind);
 
 	wiiu_target_t *secondary = NULL;
 	output_kind_t secondary_kind = OUTPUT_OFF;
-	if (primary_target != &tv_target && tv_kind != OUTPUT_OFF) {
+	if (primary != &tv_target && tv_kind != OUTPUT_OFF) {
 		secondary = &tv_target;
 		secondary_kind = tv_kind;
 	}
-	else if (primary_target != &pad_target && pad_kind != OUTPUT_OFF) {
+	else if (primary != &pad_target && pad_kind != OUTPUT_OFF) {
 		secondary = &pad_target;
 		secondary_kind = pad_kind;
 	}
-
-	SDL_Rect frame_rect = {
-		.x = 0,
-		.y = 0,
-		.w = render_width,
-		.h = render_height,
-	};
-	const int row_pitch = render_width * (int)sizeof(rgba_t);
 
 	if (screenbuffer_locked) {
 		// Make CPU writes visible to the GX2 texture fetch before presenting.
 		DCFlushRange(screenbuffer_pixels, (uint32_t)screenbuffer_pitch * (uint32_t)render_height);
 
-		// Feed a second FULL output directly from the locked primary buffer
-		// before unlocking it. Streaming textures match the current render
-		// size, so SDL_UpdateTexture takes the driver's fast path.
-		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
-			SDL_UpdateTexture(secondary->full_texture, &frame_rect, screenbuffer_pixels, screenbuffer_pitch);
+		if (screenshot_requested) {
+			screenshot_requested = false;
+			save_screenshot_bmp(screenbuffer_pixels, screenbuffer_pitch);
 		}
 
-		SDL_UnlockTexture(primary_target->full_texture);
+		// Feed a second FULL output directly from the locked primary buffer
+		// before unlocking it.
+		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
+			upload_full_texture(secondary->full_texture, screenbuffer_pixels, screenbuffer_pitch);
+		}
+
+		SDL_UnlockTexture(primary->full_texture);
 		screenbuffer_locked = false;
 	}
 	else {
-		SDL_UpdateTexture(primary_target->full_texture, &frame_rect, fallback_pixels, row_pitch);
+		const int row_pitch = render_width * (int)sizeof(rgba_t);
+		if (screenshot_requested) {
+			screenshot_requested = false;
+			save_screenshot_bmp(fallback_pixels, row_pitch);
+		}
+		upload_full_texture(primary->full_texture, fallback_pixels, row_pitch);
 		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
-			SDL_UpdateTexture(secondary->full_texture, &frame_rect, fallback_pixels, row_pitch);
+			upload_full_texture(secondary->full_texture, fallback_pixels, row_pitch);
 		}
 	}
 
 	if (secondary && secondary_kind == OUTPUT_CLEAN && secondary->clean_texture) {
-		SDL_UpdateTexture(secondary->clean_texture, &frame_rect, clean_pixels, row_pitch);
+		upload_full_texture(secondary->clean_texture, clean_pixels, render_width * (int32_t)sizeof(rgba_t));
 	}
 
 	const bool tv_active = tv_kind != OUTPUT_OFF && tv_available;
 	const bool pad_active = pad_kind != OUTPUT_OFF && pad_available;
+	const bool reassert = output_reassert_pending;
+
+	// Enable newly active outputs before their first present.
+	outputs_enable_before_present(tv_active, pad_active, reassert);
 
 	// Exactly one GX2SwapScanBuffers() per frame. The TV window is the swap
 	// driver whenever it exists: in GAMEPAD ONLY mode it presents a blank
@@ -1189,8 +1618,17 @@ static void platform_end_frame(void) {
 		}
 	}
 
-	// Re-assert disabled outputs after SDL's first present / foreground return.
-	apply_screen_outputs();
+	// Disable outputs that are no longer used, and re-assert after SDL's first
+	// present / HOME return. Nothing here runs when the layout is unchanged.
+	outputs_apply_after_present(tv_active, pad_active, reassert);
+
+	if (perf_freq > 0 && auto_res_frame_start > 0) {
+		uint64_t now = SDL_GetPerformanceCounter();
+		if (now > auto_res_frame_start) {
+			double frame_seconds = (double)(now - auto_res_frame_start) / (double)perf_freq;
+			update_auto_resolution(frame_seconds);
+		}
+	}
 }
 
 rgba_t *platform_get_screenbuffer(int32_t *pitch) {
@@ -1466,6 +1904,8 @@ static void poll_joysticks(void) {
 	float btn_plus = 0.0f, btn_minus = 0.0f;
 	float dpad_l = 0.0f, dpad_r = 0.0f, dpad_u = 0.0f, dpad_d = 0.0f;
 	float stick_l = 0.0f, stick_r = 0.0f, stick_u = 0.0f, stick_d = 0.0f;
+	float touch_a = 0.0f, touch_b = 0.0f;
+	float touch_l = 0.0f, touch_r = 0.0f, touch_u = 0.0f, touch_d = 0.0f;
 
 	if (vpad_has_state) {
 		const uint32_t hold = vpad_latest.hold;
@@ -1503,6 +1943,55 @@ static void poll_joysticks(void) {
 		else {
 			vpad_l3_was_down = false;
 		}
+	}
+
+	// Touchscreen gestures for menus (and the title screen): swipe to move,
+	// tap to confirm/select, long-press to go back. Disabled while actively
+	// piloting so it can never interfere with a race.
+	if (wiiu_settings.touch_controls && !gyro_race_active && vpad_has_state) {
+		const VPADTouchData *touch = &vpad_latest.tpNormal;
+		const bool down = touch->touched != 0;
+		const double now = platform_now();
+		if (down) {
+			const uint16_t tx = touch->x;
+			const uint16_t ty = touch->y;
+			if (!touch_was_down) {
+				touch_was_down = true;
+				touch_gesture_consumed = false;
+				touch_start_x = tx;
+				touch_start_y = ty;
+				touch_start_time = now;
+			}
+			else if (!touch_gesture_consumed) {
+				const int dx = (int)tx - (int)touch_start_x;
+				const int dy = (int)ty - (int)touch_start_y;
+				const int adx = dx < 0 ? -dx : dx;
+				const int ady = dy < 0 ? -dy : dy;
+				if (adx > ady && adx > 70) {
+					if (dx < 0) touch_l = 1.0f; else touch_r = 1.0f;
+					touch_gesture_consumed = true;
+				}
+				else if (ady > adx && ady > 55) {
+					if (dy < 0) touch_u = 1.0f; else touch_d = 1.0f;
+					touch_gesture_consumed = true;
+				}
+				else if (now - touch_start_time > 0.55) {
+					touch_b = 1.0f;
+					touch_gesture_consumed = true;
+				}
+			}
+		}
+		else if (touch_was_down) {
+			touch_was_down = false;
+			if (!touch_gesture_consumed && now - touch_start_time < 0.45) {
+				touch_a = 1.0f;
+			}
+			touch_gesture_consumed = false;
+		}
+	}
+	else {
+		touch_was_down = false;
+		touch_gesture_consumed = false;
 	}
 
 	for (int j = 0; j < joysticks_len; j++) {
@@ -1552,10 +2041,10 @@ static void poll_joysticks(void) {
 	// Steering: expose the analog stick through the D-pad steering bindings as
 	// well, so the default control configuration gains analog steering without
 	// requiring a save file. Menu navigation uses both D-pad and stick.
-	float steer_l = fmaxf(dpad_l, stick_l);
-	float steer_r = fmaxf(dpad_r, stick_r);
-	float nav_u = fmaxf(dpad_u, stick_u);
-	float nav_d = fmaxf(dpad_d, stick_d);
+	float steer_l = fmaxf(dpad_l, fmaxf(stick_l, touch_l));
+	float steer_r = fmaxf(dpad_r, fmaxf(stick_r, touch_r));
+	float nav_u = fmaxf(dpad_u, fmaxf(stick_u, touch_u));
+	float nav_d = fmaxf(dpad_d, fmaxf(stick_d, touch_d));
 
 	input_set_button_state(INPUT_GAMEPAD_DPAD_LEFT, steer_l);
 	input_set_button_state(INPUT_GAMEPAD_DPAD_RIGHT, steer_r);
@@ -1566,12 +2055,12 @@ static void poll_joysticks(void) {
 	input_set_button_state(INPUT_GAMEPAD_L_STICK_UP, stick_u);
 	input_set_button_state(INPUT_GAMEPAD_L_STICK_DOWN, stick_d);
 
-	// A and ZR both thrust; A also confirms menus.
-	input_set_button_state(INPUT_GAMEPAD_A, fmaxf(btn_a, btn_zr));
+	// A and ZR both thrust; A also confirms menus. Touch taps emit A.
+	input_set_button_state(INPUT_GAMEPAD_A, fmaxf(btn_a, fmaxf(btn_zr, touch_a)));
 	input_set_button_state(INPUT_GAMEPAD_R_TRIGGER, btn_zr);
 
 	// B is menu back and also fires weapons. X keeps its native fire binding.
-	input_set_button_state(INPUT_GAMEPAD_B, btn_b);
+	input_set_button_state(INPUT_GAMEPAD_B, fmaxf(btn_b, touch_b));
 	input_set_button_state(INPUT_GAMEPAD_X, fmaxf(btn_x, btn_b));
 
 	// ZL and L are left airbrake; R is right airbrake.
@@ -1595,7 +2084,6 @@ static void platform_pump_events(void) {
 
 			case SDL_APP_WILLENTERBACKGROUND:
 				in_background = true;
-				settings_flush_now();
 				release_all_buttons();
 				gyro_race_active = false;
 				gyro_steering = 0.0f;
@@ -1603,6 +2091,9 @@ static void platform_pump_events(void) {
 				if (audio_device != 0) {
 					SDL_PauseAudioDevice(audio_device, 1);
 				}
+				// No rendering or audio is running now, so waiting for the writer
+				// here cannot cause a visible hitch or an audio dropout.
+				settings_flush_blocking();
 				break;
 
 			case SDL_APP_DIDENTERFOREGROUND:
@@ -1610,7 +2101,7 @@ static void platform_pump_events(void) {
 				vpad_has_state = false;
 				gyro_recenter_pending = true;
 				gyro_last_poll = platform_now();
-				apply_screen_outputs();
+				output_reassert_pending = true;
 				if (audio_device != 0 && audio_callback) {
 					SDL_PauseAudioDevice(audio_device, 0);
 				}
@@ -1650,6 +2141,7 @@ int main(int argc, char *argv[]) {
 	perf_freq = SDL_GetPerformanceFrequency();
 	settings_set_defaults();
 	gyro_last_poll = platform_now();
+	storage_mutex = SDL_CreateMutex();
 
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK) != 0) {
 		OSReport("wipeout: SDL_Init video failed: %s\n", SDL_GetError());
@@ -1669,6 +2161,7 @@ int main(int argc, char *argv[]) {
 	ensure_save_directory();
 	OSReport("wipeout: save dir ok\n");
 	wiiu_settings_load();
+	settings_start_async();
 	OSReport("wipeout: settings loaded\n");
 
 	SDL_JoystickEventState(SDL_ENABLE);
@@ -1708,7 +2201,8 @@ int main(int argc, char *argv[]) {
 		platform_end_frame();
 	}
 
-	settings_flush_now();
+	settings_flush_blocking();
+	settings_stop_async();
 	system_cleanup();
 	platform_rumble_stop();
 	platform_audio_cleanup();

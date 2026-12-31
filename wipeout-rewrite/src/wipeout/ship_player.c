@@ -253,8 +253,13 @@ void ship_player_update_race(ship_t *self) {
 	}
 
 	// Thrust
-	if (input_state(A_THRUST)) {
-		self->thrust_mag += input_state(A_THRUST) * SHIP_THRUST_RATE * system_tick();
+#ifdef __WIIU__
+	float thrust_input = wiiu_settings.auto_throttle ? 1.0f : input_state(A_THRUST);
+#else
+	float thrust_input = input_state(A_THRUST);
+#endif
+	if (thrust_input > 0.0f) {
+		self->thrust_mag += thrust_input * SHIP_THRUST_RATE * system_tick();
 	}
 	else {
 		self->thrust_mag -= SHIP_THRUST_FALLOFF * system_tick();

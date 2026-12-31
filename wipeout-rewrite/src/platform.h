@@ -9,6 +9,10 @@ double platform_now(void);
 bool platform_get_fullscreen(void);
 void platform_set_fullscreen(bool fullscreen);
 void platform_set_audio_mix_cb(void (*cb)(float *buffer, uint32_t len));
+// Serialize main-thread access to audio-shared buffers. Must not be called from
+// the audio callback itself.
+void platform_audio_lock(void);
+void platform_audio_unlock(void);
 
 bool platform_asset_exists(const char *name);
 FILE *platform_open_asset(const char *name, const char *mode);
@@ -33,9 +37,8 @@ float platform_gyro_steering(void);
 // Short GamePad rumble pulse (strength 0..1, duration in seconds).
 void platform_rumble(float strength, float duration);
 void platform_rumble_stop(void);
-// Write pending port settings now (safe points: scene change, pause exit,
-// background, shutdown).
-void platform_flush_settings(void);
+// Queues a BMP screenshot of the next completed frame on the SD card.
+void platform_request_screenshot(void);
 #endif
 
 #endif

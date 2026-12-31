@@ -264,6 +264,11 @@ void platform_set_audio_mix_cb(void (*cb)(float *buffer, uint32_t len)) {
 	audio_callback = cb;
 }
 
+// sokol_audio does not expose its stream lock. The music ring is still safe in
+// practice for the single desktop audio thread, but keep the callbacks no-op.
+void platform_audio_lock(void) {}
+void platform_audio_unlock(void) {}
+
 bool platform_asset_exists(const char *name) {
 	char *path = strcat(strcpy(temp_path, path_assets), name);
 	return file_exists(path);

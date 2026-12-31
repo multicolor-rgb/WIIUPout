@@ -13,11 +13,11 @@ gramodrana.** Bazujemy na wipeout-rewrite autorstwa **Dominica Szablewskiego
 (phoboslab)**, commit upstream
 [`b425ecb`](https://github.com/phoboslab/wipeout-rewrite/commit/b425ecb3b3250e4fdcb4462b72c3fb9679a1eb59).
 
-| Ekran tytułowy | Wyścig (polski interfejs) |
-|---|---|
-| ![Ekran tytułowy](docs/assets/screenshots/01_title.webp) | ![Wyścig z polskim HUD-em](docs/assets/screenshots/07_race_pl.webp) |
+| Ekran tytułowy | Wyścig (polski interfejs) | Wyścig z widocznym statkiem |
+|---|---|---|
+| ![Ekran tytułowy](docs/assets/screenshots/01_title.webp) | ![Wyścig z polskim HUD-em](docs/assets/screenshots/07_race_pl.webp) | ![Wyścig z zewnętrznej kamery ze statkiem AG Systems](docs/assets/screenshots/11_race_ship.webp) |
 
-Więcej zrzutów: [strona projektu](https://multicolor-rgb.github.io/WIIUPout/pl/#screenshots) · [wersja angielska](README.md).
+Więcej zrzutów, w tym statek w menu i nowe strony opcji: [strona projektu](https://multicolor-rgb.github.io/WIIUPout/pl/#screenshots) · [wersja angielska](README.md).
 
 ## Instalacja
 
@@ -54,7 +54,8 @@ znikają. `wiiu_settings.dat` (opcje portu) leży obok `save.dat` (rekordy).
   [Budowanie](#budowanie).
 - `assets/` — ikona i splashscreeny TV/DRC.
 - `deploy.sh` — wysyłka po FTP przez `curl -T`.
-- `tools/make_assets.py` — generator ikony, splashscreenów i ekranu tytułowego.
+- `img/` — źródłowe grafiki ikony (`ikona.jpeg`) i ekranów startowych (`boot.jpeg`).
+- `tools/make_assets.py` — buduje ikonę, splashscreeny i ekran tytułowy z `img/`.
 - `docs/` — dwujęzyczna strona GitHub Pages (EN w `/`, PL w `/pl/`).
 
 ## Funkcje Wii U
@@ -94,6 +95,12 @@ do natywnego trybu TV Wii U. Zmiana działa od następnej klatki, bez restartu.
 HUD i menu są liczone w logicznym układzie 400×225 i proporcjonalnie
 skalowane, więc nie kurczą się przy wyższych rozdzielczościach.
 
+`AUTO RESOLUTION` (`AUTO ROZDZIELCZOŚĆ`, domyślnie `OFF`) traktuje wybraną
+rozdzielczość jako maksymalną i dynamicznie obniża ją o jeden krok, gdy średni
+czas klatki przekracza ok. 26 ms, a podnosi z powrotem, gdy jest stabilnie
+poniżej ok. 17,5 ms. Dzięki stałemu rozmiarowi tekstur zmiana działa w locie,
+bez restartu i bez przerw w dźwięku.
+
 `DETAILS` zmienia tylko warstwę graficzną (fizyka, kolizje, AI i broń bez
 zmian):
 
@@ -121,15 +128,18 @@ bufora głównego, bez kopiowania całej klatki.
 
 ### Zmiana ustawień i tekstur bez przycięć w menu
 
-- Przełączniki opcji tylko oznaczają `wiiu_settings.dat` jako zmieniony. Plik
-  jest zapisywany przy bezpiecznych przejściach: wyjściu z pauzy, zmianie
-  sceny, przejściu w tło i wyjściu — nigdy podczas przeglądania czy
-  przełączania opcji, więc zapis SD nie blokuje menu.
-- Zmiana rozdzielczości jest odkładana do bezpiecznych momentów (wyjście z
-  pauzy, zmiana sceny) i tworzy tekstury strumieniowe raz, w nowym rozmiarze,
-  więc przechodzenie przez wartości w menu nie alokuje ani nie niszczy tekstur
-  GPU przy każdym naciśnięciu. Tekstury GamePada zostają zaalokowane także w
-  performance mode, więc przełączenie trybu zmienia tylko ścieżki wyjścia.
+- Przełączniki opcji tylko aktualizują ustawienia w pamięci i kolejkują
+  migawkę. Plik `wiiu_settings.dat` zapisuje niskopriorytetowy wątek SDL;
+  przejście w tło i wyjście czekają na kolejkę dopiero po zatrzymaniu audio i
+  renderowania. Żadne menu, wyjście z pauzy ani zmiana sceny nie blokuje się na
+  zapisie karty SD.
+- Tekstury strumieniowe są alokowane raz, w maksymalnym rozmiarze (800×450).
+  Zmiana rozdzielczości zmienia tylko logiczny rozmiar renderowania i
+  prezentowany fragment, więc działa od następnej klatki w menu i pauzie bez
+  alokowania/niszczenia tekstur GPU i bez przerw w dźwięku. Układ wyjść jest
+  zatrzaskiwany na całą klatkę, a przełączanie TV/GamePada następuje tylko przy
+  rzeczywistej zmianie (plus ponowne potwierdzenie po starcie i powrocie z
+  HOME).
 
 ### Sterowanie żyroskopem
 
@@ -166,6 +176,21 @@ Tarcza blokuje trafienia i wibracje. Wibracje zatrzymują się natychmiast
 przy wyłączeniu opcji, pauzie, zakończeniu wyścigu, zmianie sceny oraz
 przejściu aplikacji w tło.
 
+### Dotyk GamePada, auto-przyspieszenie i zrzuty ekranu
+
+- **`TOUCH CONTROLS`** (`STEROWANIE DOTYKIEM`, w `OPTIONS > GAMEPAD` oraz w
+  pauzie, domyślnie `OFF`) włącza gesty na ekranie GamePada: przesunięcie
+  palcem w lewo/prawo/górę/dół nawiguje po menu, tapnięcie zatwierdza/wybierza,
+  a przytrzymanie ok. 0,55 s działa jak „wstecz”. Dotyk jest ignorowany podczas
+  aktywnego wyścigu, więc nie przeszkadza w sterowaniu.
+- **`AUTO THROTTLE`** (`AUTO PRZYSPIESZENIE`, domyślnie `OFF`) automatycznie
+  utrzymuje pełny ciąg podczas wyścigu; hamulce powietrzne i sterowanie działają
+  bez zmian.
+- **`SCREENSHOT`** (`ZRZUT EKRANU`, w menu pauzy) zapisuje bieżącą klatkę jako
+  plik BMP (24-bitowy) do `sd:/wiiu/apps/WIIUpout/saves/screenshots/`
+  (`shot_000.bmp`, `shot_001.bmp`, …). Zapis następuje na końcu bieżącej
+  klatki; krótki pulse wibracji potwierdza wykonanie, jeśli wibracje są włączone.
+
 ### Język polski
 
 Gra ma opcjonalny język polski interfejsu. Przełącznik `LANGUAGE`
@@ -187,11 +212,12 @@ bez restartu. Domyślnie aktywny jest angielski.
 ### Zapis ustawień i migracja
 
 - Ustawienia WIIUpout (ekrany, rozdzielczość, detale, żyroskop, język,
-  wibracje, tryb wydajności) są w osobnym pliku `wiiu_settings.dat`; `save.dat`
-  z postępami i rekordami ma dawny układ. Format `wiiu_settings.dat` to wersja
-  4; pliki wersji 1, 2 i 3 są przy pierwszym uruchomieniu migrowane bez utraty
-  ustawień (dla wersji 1 język = `ENGLISH`; wibracje w wersjach 1/2 = `OFF`;
-  tryb wydajności = `OFF` w każdym migrowanym pliku).
+  wibracje, tryb wydajności, auto-rozdzielczość, auto-przyspieszenie, dotyk)
+  są w osobnym pliku `wiiu_settings.dat`; `save.dat` z postępami i rekordami ma
+  dawny układ. Format `wiiu_settings.dat` to wersja 5; pliki wersji 1–4 są przy
+  pierwszym uruchomieniu migrowane bez utraty ustawień (dla wersji 1 język =
+  `ENGLISH`; wibracje w wersjach 1/2 = `OFF`; tryb wydajności = `OFF` w każdej
+  migracji sprzed v4; nowe opcje v5 = `OFF`).
 - Nowy katalog zapisów:
   `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logiczne
   `sd:/wiiu/apps/WIIUpout/saves/`).
@@ -334,7 +360,7 @@ wipeout-rewrite) w `content/wipeout/`; dołączony plik
 `content/wipeout/game_data_goes_here.txt` opisuje układ katalogów. W ten sposób
 zbudowane jest wydanie WUHB.
 
-Ikona, splashscreeny i ekran tytułowy są generowane przez:
+Ikona, splashscreeny i ekran tytułowy są budowane ze źródeł w `img/` przez:
 
 ```sh
 python3 tools/make_assets.py
@@ -388,18 +414,22 @@ Szczegółowa, ilustrowana lista jest na
 - **Tryb wydajności i narzut drugiego ekranu**: preset tylko dla TV, który
   pomija migawki czystej sceny i kopie lustra; migawka czystej sceny jest
   robiona tylko w trybach CLEAN poza menu, a lustrzane wyjście czyta
-  bezpośrednio z zablokowanego bufora. Zmiana rozdzielczości jest odkładana do
-  wyjścia z pauzy/zmiany sceny, performance mode nie realokuje tekstur, a zapis
-  ustawień odbywa się tylko przy bezpiecznych przejściach zamiast uderzać w
-  kartę SD przy każdym przełączniku.
+  bezpośrednio z zablokowanego bufora. Tekstury strumieniowe mają stały,
+  maksymalny rozmiar, więc zmiana rozdzielczości działa od razu bez realokacji,
+  a ustawienia zapisuje wątek w tle zamiast blokować menu i wyjście z pauzy.
 - **Sterowanie żyroskopem**: OFF / HYBRID / GYRO ONLY, czułość, odwracanie osi,
   recenter na L3.
 - **Wibracje GamePada**: opcjonalne wibracje przy uderzeniach, zderzeniach,
   trafieniach bronią i porażeniu prądem.
 - **Polska lokalizacja**: tabela napisów EN/PL, atlas `font_pl.h`,
   przetłumaczone menu, HUD, ekran tytułowy i strony opcji.
-- **Nowe strony opcji i pauzy**: LANGUAGE, DISPLAY, GYRO, VIBRATION.
-- **Ustawienia i zapisy**: `wiiu_settings.dat` w wersji 4 z migracją v1/v2/v3,
+- **Nowe strony opcji i pauzy**: LANGUAGE, DISPLAY, GYRO, GAMEPAD, VIBRATION,
+  SCREENSHOT.
+- **Dotyk GamePada, auto-przyspieszenie, auto-rozdzielczość i zrzuty ekranu**:
+  gesty menu na ekranie dotykowym, automatyczny ciąg w wyścigu, dynamiczne
+  schodzenie z rozdzielczością poniżej wybranego maksimum oraz zapis klatek BMP
+  na kartę SD.
+- **Ustawienia i zapisy**: `wiiu_settings.dat` w wersji 5 z migracją v1–v4,
   nowy katalog zapisów i jednorazowe kopiowanie starych zapisów.
 - **Ekran tytułowy i intro**: własna grafika WIIUpout; intro MPEG pomijane na
   Wii U, bo `pl_mpeg` było niestabilne na Espresso.

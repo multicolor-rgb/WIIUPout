@@ -133,6 +133,11 @@ static void button_gyro(menu_t *menu, int data) {
 	(void)data;
 	wiiu_page_gyro_init(menu);
 }
+
+static void button_gamepad(menu_t *menu, int data) {
+	(void)data;
+	wiiu_page_gamepad_init(menu);
+}
 #endif
 
 static void page_options_draw(menu_t *menu, int data) {
@@ -180,6 +185,7 @@ static void page_options_init(menu_t *menu) {
 #ifdef __WIIU__
 	menu_page_add_button(page, 0, i18n(STR_DISPLAY), button_display);
 	menu_page_add_button(page, 0, i18n(STR_GYRO), button_gyro);
+	menu_page_add_button(page, 0, i18n(STR_GAMEPAD), button_gamepad);
 	wiiu_page_add_vibration_toggle(page);
 #endif
 }
