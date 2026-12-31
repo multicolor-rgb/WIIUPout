@@ -946,6 +946,7 @@ void game_set_scene(game_scene_t scene) {
 	sfx_reset();
 #ifdef __WIIU__
 	platform_rumble_stop();
+	platform_flush_settings();
 #endif
 	scene_next = scene;
 }

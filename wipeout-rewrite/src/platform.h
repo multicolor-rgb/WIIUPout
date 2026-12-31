@@ -33,6 +33,9 @@ float platform_gyro_steering(void);
 // Short GamePad rumble pulse (strength 0..1, duration in seconds).
 void platform_rumble(float strength, float duration);
 void platform_rumble_stop(void);
+// Write pending port settings now (safe points: scene change, pause exit,
+// background, shutdown).
+void platform_flush_settings(void);
 #endif
 
 #endif

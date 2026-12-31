@@ -121,13 +121,15 @@ instead of first copying the whole frame.
 
 ### Settings and texture changes without menu hitches
 
-- Option toggles only mark `wiiu_settings.dat` dirty. The file is written once
-  after 0.75 s without further changes and on background/exit, instead of
-  blocking on an SD card write for every keypress.
-- Streaming textures are allocated once at the maximum 800×450 size. Changing
-  the render resolution only changes the locked/updated sub-rect and the source
-  rect used for presentation, so switching resolution never destroys or
-  recreates GPU textures. Performance mode also toggles output paths only.
+- Option toggles only mark `wiiu_settings.dat` dirty. The file is written on
+  safe transitions: leaving the pause menu, scene changes, background and exit
+  — never while browsing or toggling options, so no SD card write blocks the
+  menu input.
+- Resolution changes are deferred to safe points (leaving the pause menu,
+  scene changes) and recreate the streaming textures once at the new size, so
+  stepping through resolution values in the menu does not allocate/destroy GPU
+  textures per keypress. GamePad streaming textures stay allocated even in
+  performance mode, so toggling performance mode only switches output paths.
 
 ### Gyro steering
 
@@ -381,9 +383,9 @@ A detailed, illustrated list is on the [project site](https://multicolor-rgb.git
 - **Performance mode and second-screen overhead**: TV-only preset that skips
   clean-frame snapshots and mirror copies; clean snapshots are only taken in
   CLEAN modes outside overlays and mirrored output reads the locked buffer
-  directly. Max-size streaming textures plus sub-rect locking/updating remove
-  texture reallocations on resolution/performance changes, and settings writes
-  are debounced instead of hitting the SD card on every toggle.
+  directly. Resolution changes are deferred to pause-exit/scene changes,
+  performance mode does not reallocate textures, and settings writes happen
+  only at safe transitions instead of hitting the SD card on every toggle.
 - **Gyro steering**: OFF / HYBRID / GYRO ONLY, sensitivity, axis inversion,
   recenter on L3.
 - **GamePad rumble**: optional vibration for impacts, collisions, weapons and

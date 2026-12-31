@@ -88,9 +88,8 @@ static int render_width = WIIU_BASE_WIDTH;
 static int render_height = WIIU_BASE_HEIGHT;
 static int current_resolution = WIIU_RES_400X225;
 static bool resolution_pending = false;
+static bool video_changes_requested = false;
 static bool settings_dirty = false;
-static double settings_dirty_since = 0.0;
-#define SETTINGS_SAVE_IDLE_SECONDS 0.75
 
 // One locked streaming texture is the software renderer target. The other
 // output (when active) is fed with SDL_UpdateTexture from a CPU copy.
@@ -154,6 +153,15 @@ vec2i_t wiiu_resolution_size(int resolution) {
 		resolution = WIIU_RES_400X225;
 	}
 	return vec2i(resolution_table[resolution].width, resolution_table[resolution].height);
+}
+
+static int resolution_index_for_size(int width, int height) {
+	for (int i = 0; i < WIIU_RES_COUNT; i++) {
+		if (resolution_table[i].width == width && resolution_table[i].height == height) {
+			return i;
+		}
+	}
+	return WIIU_RES_400X225;
 }
 
 float wiiu_draw_distance(void) {
@@ -334,7 +342,6 @@ void wiiu_settings_save(void) {
 // player stops changing options, and on background/exit.
 static void settings_mark_dirty(void) {
 	settings_dirty = true;
-	settings_dirty_since = platform_now();
 }
 
 static void settings_flush_now(void) {
@@ -344,10 +351,11 @@ static void settings_flush_now(void) {
 	}
 }
 
-static void settings_flush_if_due(void) {
-	if (settings_dirty && platform_now() - settings_dirty_since >= SETTINGS_SAVE_IDLE_SECONDS) {
-		settings_flush_now();
-	}
+void platform_flush_settings(void) {
+	settings_flush_now();
+	// Safe point (pause exit / scene change): let the next frame apply a
+	// pending resolution change before any streaming texture is locked.
+	video_changes_requested = true;
 }
 
 void wiiu_settings_load(void) {
@@ -434,7 +442,8 @@ void wiiu_setting_set_screen_mode(int mode) {
 	}
 	wiiu_settings.screen_mode = (uint8_t)mode;
 	settings_mark_dirty();
-	apply_screen_outputs();
+	// Outputs are re-applied in platform_end_frame after the frame's present,
+	// so the toggle itself does not touch GX2 display state mid-frame.
 }
 
 void wiiu_setting_set_resolution(int resolution) {
@@ -512,7 +521,6 @@ void wiiu_setting_set_performance(int enabled) {
 	}
 	wiiu_settings.performance = (uint8_t)enabled;
 	settings_mark_dirty();
-	apply_screen_outputs();
 }
 
 
@@ -849,10 +857,7 @@ static void platform_video_init(void) {
 	render_width = size.x;
 	render_height = size.y;
 
-	// Streaming textures are allocated once at the maximum render size.
-	// Resolution changes only move the locked/updated sub-rect and the source
-	// rect used for presentation, so they never allocate or destroy textures.
-	if (!recreate_source_textures(WIIU_MAX_WIDTH, WIIU_MAX_HEIGHT)) {
+	if (!recreate_source_textures(render_width, render_height)) {
 		return;
 	}
 
@@ -974,23 +979,35 @@ static void apply_pending_resolution(void) {
 	resolution_pending = false;
 
 	vec2i_t size = wiiu_resolution_size(wiiu_settings.resolution);
-	current_resolution = wiiu_settings.resolution;
 	if (size.x == render_width && size.y == render_height) {
+		current_resolution = wiiu_settings.resolution;
 		return;
 	}
 
-	// All streaming textures already have the maximum size; only the logical
-	// render size (and therefore the locked/presented sub-rect) changes.
+	int old_width = render_width;
+	int old_height = render_height;
+	int requested = wiiu_settings.resolution;
+
+	if (!video_ready || !recreate_source_textures(size.x, size.y)) {
+		wiiu_settings.resolution = (uint8_t)resolution_index_for_size(old_width, old_height);
+		printf("video: resolution change failed, keeping %dx%d\n", old_width, old_height);
+		settings_mark_dirty();
+		return;
+	}
+
 	render_width = size.x;
 	render_height = size.y;
+	current_resolution = requested;
 	render_set_screen_size(vec2i(render_width, render_height));
 	printf("video: render resolution changed to %dx%d\n", render_width, render_height);
 }
 
 static void platform_prepare_frame(void) {
 	rumble_tick();
-	apply_pending_resolution();
-	settings_flush_if_due();
+	if (video_changes_requested) {
+		video_changes_requested = false;
+		apply_pending_resolution();
+	}
 
 	frame_has_clean = false;
 	frame_overlay_active = false;
@@ -1004,18 +1021,9 @@ static void platform_prepare_frame(void) {
 		return;
 	}
 
-	// Lock only the active render sub-rect of the max-size streaming texture.
-	// The returned pitch is the full surface pitch, which the software
-	// renderer already handles through platform_get_screenbuffer().
-	SDL_Rect lock_rect = {
-		.x = 0,
-		.y = 0,
-		.w = render_width,
-		.h = render_height,
-	};
 	void *pixels = NULL;
 	int pitch = 0;
-	if (SDL_LockTexture(primary_target->full_texture, &lock_rect, &pixels, &pitch) == 0 && pixels && pitch > 0) {
+	if (SDL_LockTexture(primary_target->full_texture, NULL, &pixels, &pitch) == 0 && pixels && pitch > 0) {
 		screenbuffer_pixels = pixels;
 		screenbuffer_pitch = (int32_t)pitch;
 		screenbuffer_locked = true;
@@ -1038,6 +1046,15 @@ static bool clean_output_enabled(void) {
 	}
 }
 
+static void copy_locked_frame_to_packed(rgba_t *dst_pixels) {
+	const uint8_t *src = (const uint8_t *)screenbuffer_pixels;
+	const size_t row_bytes = (size_t)render_width * sizeof(rgba_t);
+	uint8_t *dst = (uint8_t *)dst_pixels;
+	for (int y = 0; y < render_height; y++) {
+		memcpy(dst + (size_t)y * row_bytes, src + (size_t)y * (size_t)screenbuffer_pitch, row_bytes);
+	}
+}
+
 void platform_capture_clean_frame(void) {
 	// Only CLEAN TV / CLEAN PAD need a snapshot of the 3D pass. In particular
 	// TV-only and performance mode must not pay for a full-frame copy that is
@@ -1047,56 +1064,12 @@ void platform_capture_clean_frame(void) {
 		return;
 	}
 
-	const uint8_t *src = (const uint8_t *)screenbuffer_pixels;
-	const size_t row_bytes = (size_t)render_width * sizeof(rgba_t);
-	uint8_t *dst = (uint8_t *)clean_pixels;
-	for (int y = 0; y < render_height; y++) {
-		memcpy(dst + (size_t)y * row_bytes, src + (size_t)y * (size_t)screenbuffer_pitch, row_bytes);
-	}
+	copy_locked_frame_to_packed(clean_pixels);
 	frame_has_clean = true;
 }
 
 void platform_set_overlay_active(bool active) {
 	frame_overlay_active = active;
-}
-
-// Copy the active render sub-rect into a max-size streaming texture.
-// We deliberately do not use SDL_UpdateTexture() here: the Wii U SDL2 driver's
-// slow row-by-row path (needed when source and destination pitches differ,
-// which is always the case for a sub-rect of a max-size texture) flushes the
-// wrong destination range. Locking the sub-rect ourselves gives the real
-// surface pitch and lets us flush exactly the written rows.
-static void upload_subrect(SDL_Texture *texture, const void *src_pixels, int32_t src_pitch) {
-	if (!texture || !src_pixels || render_width <= 0 || render_height <= 0) {
-		return;
-	}
-	SDL_Rect rect = {
-		.x = 0,
-		.y = 0,
-		.w = render_width,
-		.h = render_height,
-	};
-	void *dst_pixels = NULL;
-	int dst_pitch = 0;
-	if (SDL_LockTexture(texture, &rect, &dst_pixels, &dst_pitch) != 0 || !dst_pixels || dst_pitch <= 0) {
-		return;
-	}
-
-	const uint32_t row_bytes = (uint32_t)render_width * (uint32_t)sizeof(rgba_t);
-	const uint8_t *src = (const uint8_t *)src_pixels;
-	uint8_t *dst = (uint8_t *)dst_pixels;
-	if ((uint32_t)src_pitch == row_bytes && (uint32_t)dst_pitch == row_bytes) {
-		memcpy(dst, src, (size_t)row_bytes * (size_t)render_height);
-	}
-	else {
-		for (int y = 0; y < render_height; y++) {
-			memcpy(dst, src, row_bytes);
-			src += src_pitch;
-			dst += dst_pitch;
-		}
-	}
-	DCFlushRange(dst_pixels, (uint32_t)dst_pitch * (uint32_t)render_height);
-	SDL_UnlockTexture(texture);
 }
 
 static void present_target(wiiu_target_t *target, output_kind_t kind) {
@@ -1131,12 +1104,6 @@ static void present_target(wiiu_target_t *target, output_kind_t kind) {
 		dst_w = (int)((float)out_height * target_aspect + 0.5f);
 	}
 
-	SDL_Rect src = {
-		.x = 0,
-		.y = 0,
-		.w = render_width,
-		.h = render_height,
-	};
 	SDL_Rect dst = {
 		.x = (out_width - dst_w) / 2,
 		.y = (out_height - dst_h) / 2,
@@ -1147,7 +1114,7 @@ static void present_target(wiiu_target_t *target, output_kind_t kind) {
 	SDL_SetRenderDrawColor(target->renderer, 0, 0, 0, 255);
 	SDL_RenderClear(target->renderer);
 	if (kind != OUTPUT_BLANK && source) {
-		SDL_RenderCopy(target->renderer, source, &src, &dst);
+		SDL_RenderCopy(target->renderer, source, NULL, &dst);
 	}
 	SDL_RenderPresent(target->renderer);
 }
@@ -1171,32 +1138,37 @@ static void platform_end_frame(void) {
 		secondary_kind = pad_kind;
 	}
 
+	SDL_Rect frame_rect = {
+		.x = 0,
+		.y = 0,
+		.w = render_width,
+		.h = render_height,
+	};
+	const int row_pitch = render_width * (int)sizeof(rgba_t);
+
 	if (screenbuffer_locked) {
 		// Make CPU writes visible to the GX2 texture fetch before presenting.
 		DCFlushRange(screenbuffer_pixels, (uint32_t)screenbuffer_pitch * (uint32_t)render_height);
 
 		// Feed a second FULL output directly from the locked primary buffer
-		// before unlocking it. This avoids an extra full-frame memcpy into a
-		// staging buffer (previously copy_locked_frame_to_full_buffer()).
+		// before unlocking it. Streaming textures match the current render
+		// size, so SDL_UpdateTexture takes the driver's fast path.
 		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
-			upload_subrect(secondary->full_texture, screenbuffer_pixels, screenbuffer_pitch);
+			SDL_UpdateTexture(secondary->full_texture, &frame_rect, screenbuffer_pixels, screenbuffer_pitch);
 		}
 
 		SDL_UnlockTexture(primary_target->full_texture);
 		screenbuffer_locked = false;
 	}
 	else {
-		upload_subrect(primary_target->full_texture, fallback_pixels,
-			render_width * (int32_t)sizeof(rgba_t));
+		SDL_UpdateTexture(primary_target->full_texture, &frame_rect, fallback_pixels, row_pitch);
 		if (secondary && secondary_kind == OUTPUT_FULL && secondary->full_texture) {
-			upload_subrect(secondary->full_texture, fallback_pixels,
-				render_width * (int32_t)sizeof(rgba_t));
+			SDL_UpdateTexture(secondary->full_texture, &frame_rect, fallback_pixels, row_pitch);
 		}
 	}
 
 	if (secondary && secondary_kind == OUTPUT_CLEAN && secondary->clean_texture) {
-		upload_subrect(secondary->clean_texture, clean_pixels,
-			render_width * (int32_t)sizeof(rgba_t));
+		SDL_UpdateTexture(secondary->clean_texture, &frame_rect, clean_pixels, row_pitch);
 	}
 
 	const bool tv_active = tv_kind != OUTPUT_OFF && tv_available;

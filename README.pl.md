@@ -122,13 +122,14 @@ bufora głównego, bez kopiowania całej klatki.
 ### Zmiana ustawień i tekstur bez przycięć w menu
 
 - Przełączniki opcji tylko oznaczają `wiiu_settings.dat` jako zmieniony. Plik
-  jest zapisywany raz, po 0,75 s bez kolejnych zmian oraz przy przejściu w tło
-  i wyjściu, zamiast blokować na zapisie SD przy każdym naciśnięciu.
-- Tekstury strumieniowe są alokowane raz, w maksymalnym rozmiarze 800×450.
-  Zmiana rozdzielczości renderowania zmienia tylko blokowany/aktualizowany
-  pod-prostokąt i prostokąt źródłowy prezentacji, więc nie niszczy ani nie
-  tworzy ponownie tekstur GPU. Performance mode również przełącza tylko
-  ścieżki wyjścia.
+  jest zapisywany przy bezpiecznych przejściach: wyjściu z pauzy, zmianie
+  sceny, przejściu w tło i wyjściu — nigdy podczas przeglądania czy
+  przełączania opcji, więc zapis SD nie blokuje menu.
+- Zmiana rozdzielczości jest odkładana do bezpiecznych momentów (wyjście z
+  pauzy, zmiana sceny) i tworzy tekstury strumieniowe raz, w nowym rozmiarze,
+  więc przechodzenie przez wartości w menu nie alokuje ani nie niszczy tekstur
+  GPU przy każdym naciśnięciu. Tekstury GamePada zostają zaalokowane także w
+  performance mode, więc przełączenie trybu zmienia tylko ścieżki wyjścia.
 
 ### Sterowanie żyroskopem
 
@@ -387,10 +388,10 @@ Szczegółowa, ilustrowana lista jest na
 - **Tryb wydajności i narzut drugiego ekranu**: preset tylko dla TV, który
   pomija migawki czystej sceny i kopie lustra; migawka czystej sceny jest
   robiona tylko w trybach CLEAN poza menu, a lustrzane wyjście czyta
-  bezpośrednio z zablokowanego bufora. Tekstury strumieniowe w maksymalnym
-  rozmiarze i blokowanie/aktualizacja pod-prostokąta usuwają realokacje przy
-  zmianie rozdzielczości/trybu wydajności, a zapis ustawień jest odkładany
-  zamiast uderzać w kartę SD przy każdym przełączniku.
+  bezpośrednio z zablokowanego bufora. Zmiana rozdzielczości jest odkładana do
+  wyjścia z pauzy/zmiany sceny, performance mode nie realokuje tekstur, a zapis
+  ustawień odbywa się tylko przy bezpiecznych przejściach zamiast uderzać w
+  kartę SD przy każdym przełączniku.
 - **Sterowanie żyroskopem**: OFF / HYBRID / GYRO ONLY, czułość, odwracanie osi,
   recenter na L3.
 - **Wibracje GamePada**: opcjonalne wibracje przy uderzeniach, zderzeniach,
