@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WIIUpout — wipEout for Nintendo Wii U (Aroma)</title>
+  <meta name="description" content="WIIUpout is a native Nintendo Wii U (Aroma) port of phoboslab/wipeout-rewrite: dual-screen TV + GamePad modes, gyro steering, GamePad rumble, adjustable resolution and a Polish language option.">
+  <meta name="theme-color" content="#05070f">
+  <link rel="canonical" href="https://multicolor-rgb.github.io/WIIUPout/">
+  <link rel="alternate" hreflang="en" href="https://multicolor-rgb.github.io/WIIUPout/">
+  <link rel="alternate" hreflang="pl" href="https://multicolor-rgb.github.io/WIIUPout/pl/">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="./">
+      <img src="assets/icon.png" alt="" width="34" height="34">
+      <span>WIIU<span class="accent">pout</span></span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <a class="nav-link" href="#features">Features</a>
+      <a class="nav-link" href="#screenshots">Screenshots</a>
+      <a class="nav-link" href="#install">Install</a>
+      <a class="nav-link" href="#controls">Controls</a>
+      <a class="nav-link" href="#changes">What changed</a>
+      <a class="nav-link" href="#credits">Credits</a>
+      <span class="lang-switch" aria-label="Language">
+        <span class="active" aria-current="true">EN</span>
+        <a href="pl/" lang="pl" hreflang="pl">PL</a>
+      </span>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container">
+      <div>
+        <span class="eyebrow">Nintendo Wii U &middot; Aroma &middot; WUHB</span>
+        <h1>WIIU<span class="accent">pout</span></h1>
+        <p class="tagline">A native Wii U port of <a href="https://github.com/phoboslab/wipeout-rewrite">phoboslab/wipeout-rewrite</a> — the 1995 anti-gravity racer, rebuilt for dual screens, gyro steering and the GamePad.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/multicolor-rgb/WIIUPout/releases/download/v1.0.0/WIIUpout.wuhb">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+            Download v1.0.0 (WUHB)
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/multicolor-rgb/WIIUPout">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+            Source on GitHub
+          </a>
+        </div>
+        <ul class="chips">
+          <li><strong>v1.0.0</strong></li>
+          <li>WUHB &middot; 148 MB</li>
+          <li>Port by gramodrana</li>
+          <li>Based on wipeout-rewrite</li>
+        </ul>
+      </div>
+      <figure class="hero-shot">
+        <img src="assets/screenshots/01_title.webp" width="1280" height="720" alt="WIIUpout title screen — WIIUpout, port by gramodrana, press enter">
+        <figcaption>Title screen &middot; Cemu</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">Features</span>
+        <h2>Built for the Wii U, not just ported to it</h2>
+        <p>Everything below is part of the Wii U port on top of the upstream game: new platform backend, rendering options, GamePad input and a bilingual interface.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="15" height="11" rx="1.5"/><rect x="15" y="11" width="7" height="9" rx="1.5"/><path d="M6 19h6"/></svg></div>
+          <h3>TV + GamePad modes</h3>
+          <p>MIRROR, CLEAN TV, CLEAN PAD, GAMEPAD ONLY and TV ONLY. CLEAN shows the 3D scene with no HUD, FPS counter or “DEMO MODE” label.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4"/><path d="M20 8V4h-4"/><path d="M4 16v4h4"/><path d="M20 16v4h-4"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></div>
+          <h3>Resolution &amp; detail</h3>
+          <p>Internal rendering from 320×180 up to 800×450 (400×225 by default) and LOW / MEDIUM / HIGH details. Changes apply on the next frame, no restart.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="2.2"/></svg></div>
+          <h3>Gyro steering</h3>
+          <p>OFF, HYBRID (stick + gyro) or GYRO ONLY, with sensitivity 1–5, invertible axis and recenter on L3. Active only during a race.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M4 9v6"/><path d="M1.5 11v2"/><path d="M20 9v6"/><path d="M22.5 11v2"/></svg></div>
+          <h3>GamePad rumble</h3>
+          <p>Optional vibration on wall and floor impacts, ship collisions, mines, missiles and electric damage. Toggle it in OPTIONS or the pause menu.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.2 3 14.8 0 18"/><path d="M12 3c-3 3.2-3 14.8 0 18"/></svg></div>
+          <h3>English &amp; Polish</h3>
+          <p>The whole interface switches live between ENGLISH and POLSKI. A separate glyph atlas adds Ą Ć Ę Ł Ń Ó Ś Ź Ż to the original font.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8"/><rect x="8" y="13" width="8" height="7"/></svg></div>
+          <h3>Separate settings &amp; saves</h3>
+          <p>Port options live in <code>wiiu_settings.dat</code>; records stay in <code>save.dat</code>. Old saves from <code>/wiiu/apps/wipeout/saves/</code> are copied automatically on first launch.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/><path d="m10 8 4 2-4 2z" fill="currentColor"/></svg></div>
+          <h3>Software renderer on GX2</h3>
+          <p>The game renders in software into an RGBA framebuffer, streamed as a GX2 texture. 16:9 is kept with letterbox or pillarbox on every output.</p>
+        </article>
+        <article class="card">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v12H4z"/><path d="M4 7 6 4h12l2 3"/><path d="M9 12h6"/><path d="M12 9v6"/></svg></div>
+          <h3>One-file install</h3>
+          <p>A single <code>WIIUpout.wuhb</code> with the icon, TV and GamePad splash screens and all game data embedded. Copy it to the SD card and launch from Aroma.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREENSHOTS -->
+  <section class="section" id="screenshots">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">Screenshots</span>
+        <h2>Running on Wii U</h2>
+        <p>Captured from the final v1.0.0 build running in Cemu with the TV output at 1280×720. Click any image to open it full size.</p>
+      </div>
+
+      <div class="gallery">
+        <figure class="shot wide">
+          <a href="assets/screenshots/01_title.webp"><img src="assets/screenshots/01_title.webp" width="1280" height="720" loading="lazy" alt="WIIUpout title screen with the port by gramodrana credit"></a>
+          <figcaption><span class="tag">EN</span> Custom title screen: “WIIUpout — port by gramodrana”. The MPEG intro is skipped on Wii U.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/02_main_menu.webp"><img src="assets/screenshots/02_main_menu.webp" width="1280" height="720" loading="lazy" alt="Main menu with Start Game, Options and Quit"></a>
+          <figcaption><span class="tag">EN</span> Main menu — Start Game, Options, Quit.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/07_race_pl.webp"><img src="assets/screenshots/07_race_pl.webp" width="1280" height="720" loading="lazy" alt="Race in Polish: HUD shows OKRĄŻENIE 0 z 3 and POZYCJA 8 on Altima VII"></a>
+          <figcaption><span class="tag">PL</span> Race HUD in Polish — Altima VII, AG Systems, Venom class.</figcaption>
+        </figure>
+        <figure class="shot wide">
+          <a href="assets/screenshots/05_opcje_pl.webp"><img src="assets/screenshots/05_opcje_pl.webp" width="1280" height="720" loading="lazy" alt="Polish options page with Język, Sterowanie, Obraz, Dźwięk, Ekran, Żyroskop and Wibracje"></a>
+          <figcaption><span class="tag">PL</span> OPTIONS in Polish: JĘZYK, STEROWANIE, OBRAZ, DŹWIĘK, NAJLEPSZE CZASY, EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/03_display.webp"><img src="assets/screenshots/03_display.webp" width="1280" height="720" loading="lazy" alt="DISPLAY page: Screen Mode Mirror, Render Resolution 400x225, Details High"></a>
+          <figcaption><span class="tag">EN</span> OPTIONS → DISPLAY: screen mode, render resolution and details.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/04_gyro.webp"><img src="assets/screenshots/04_gyro.webp" width="1280" height="720" loading="lazy" alt="GYRO page: Gyro Steering Off, Sensitivity 3, Invert Axis Off, Recenter Gyro"></a>
+          <figcaption><span class="tag">EN</span> OPTIONS → GYRO: steering mode, sensitivity, axis and recenter.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/06_menu_pl.webp"><img src="assets/screenshots/06_menu_pl.webp" width="1280" height="720" loading="lazy" alt="Polish main menu: Rozpocznij wyścig, Opcje, Wyjdź"></a>
+          <figcaption><span class="tag">PL</span> Polish main menu — ROZPOCZNIJ WYŚCIG / OPCJE / WYJDŹ.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/08_pause_pl.webp"><img src="assets/screenshots/08_pause_pl.webp" width="1280" height="720" loading="lazy" alt="Polish pause menu with Kontynuuj, Restart, Wyjdź, Muzyka, Ekran, Żyroskop, Wibracje"></a>
+          <figcaption><span class="tag">PL</span> Pause menu with the Wii U entries: EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/09_display_pause_pl.webp"><img src="assets/screenshots/09_display_pause_pl.webp" width="1280" height="720" loading="lazy" alt="Pause display page in Polish showing Tryb ekranu Lustro, Rozdzielczość 400x225, Szczegóły Wysokie"></a>
+          <figcaption><span class="tag">PL</span> Pause → EKRAN: TRYB EKRANU, ROZDZIELCZOŚĆ and SZCZEGÓŁY.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/10_clean_tv_pl.webp"><img src="assets/screenshots/10_clean_tv_pl.webp" width="1280" height="720" loading="lazy" alt="Pause display page in Polish with Tryb ekranu set to Czysty TV"></a>
+          <figcaption><span class="tag">PL</span> Screen mode switched to CZYSTY TV — the scene stays clean in pause as well.</figcaption>
+        </figure>
+      </div>
+      <p class="gallery-note">Emulator captures are used for this page; on a real console the TV output follows the Wii U system resolution (480p / 720p / 1080p) and the GamePad renders at 854×480.</p>
+    </div>
+  </section>
+
+  <!-- INSTALL -->
+  <section class="section" id="install">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">Installation</span>
+        <h2>Up and racing in three steps</h2>
+        <p>You need a Wii U with Aroma and an SD card. No separate game files are required for the prebuilt package — everything is inside the WUHB.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <h3>Download the WUHB</h3>
+          <p>Grab <code>WIIUpout.wuhb</code> (148 MB) from the latest release and verify it against <code>SHA256SUMS.txt</code>.</p>
+        </li>
+        <li>
+          <h3>Copy it to the SD card</h3>
+          <p>Put the file in the WIIUpout folder on the FAT32 SD card:</p>
+          <pre><code>/wiiu/apps/WIIUpout/WIIUpout.wuhb</code></pre>
+        </li>
+        <li>
+          <h3>Launch from Aroma</h3>
+          <p>Open the Wii U Menu or Homebrew Launcher in Aroma and start <strong>WIIUpout</strong>. Use <strong>QUIT</strong> in the main menu to return to Aroma.</p>
+        </li>
+      </ol>
+
+      <div class="callout">
+        <strong>Saves and settings.</strong> Records are stored in <code>sd:/wiiu/apps/WIIUpout/saves/</code>. On first launch, files from the older <code>sd:/wiiu/apps/wipeout/saves/</code> folder are copied automatically if they are missing in the new location; the old saves are left untouched. Settings live in <code>wiiu_settings.dat</code> next to them.
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTROLS -->
+  <section class="section" id="controls">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">Controls</span>
+        <h2>GamePad, Pro Controller, Classic Controller</h2>
+        <p>The GamePad is read directly through VPAD (buttons, sticks and gyro from a single sample queue). Wii U Pro Controller and Classic Controller are handled through SDL2 joystick input.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">Button</th><th scope="col">Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Left stick / D-pad ← →</td><td>Steering (analog on the stick)</td></tr>
+            <tr><td>D-pad / left stick ↑ ↓</td><td>Menu navigation</td></tr>
+            <tr><td>A or ZR</td><td>Thrust</td></tr>
+            <tr><td>B or X</td><td>Fire weapon (B also goes back in menus)</td></tr>
+            <tr><td>ZL or L</td><td>Left airbrake</td></tr>
+            <tr><td>R</td><td>Right airbrake</td></tr>
+            <tr><td>Plus</td><td>Start / pause / confirm</td></tr>
+            <tr><td>Minus</td><td>Change camera (Y) / back in menus (Select)</td></tr>
+            <tr><td>L3 (press left stick)</td><td>Recenter the gyroscope</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="gallery-note">Home / ProcUI is handled by the SDL2 video driver: in the background the game stops rendering, pauses audio and waits to return or quit.</p>
+    </div>
+  </section>
+
+  <!-- CHANGES -->
+  <section class="section" id="changes">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">What changed</span>
+        <h2>What the port adds on top of upstream</h2>
+        <p>Base: <a href="https://github.com/phoboslab/wipeout-rewrite">phoboslab/wipeout-rewrite</a> at commit <code>b425ecb</code> (27 September 2026). The port modifies 21 upstream files and adds new platform, options and localisation sources.</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>21</b><span>upstream files modified</span></div>
+        <div class="stat"><b>+2 133</b><span>lines in new Wii U source files</span></div>
+        <div class="stat"><b>+864 / −171</b><span>lines changed in tracked upstream files</span></div>
+        <div class="stat"><b>1</b><span>self-contained WUHB package</span></div>
+      </div>
+
+      <div class="change-grid">
+        <article class="change">
+          <h3>New Wii U platform backend</h3>
+          <ul>
+            <li><strong><code>platform_wiiu.c</code> / <code>.h</code></strong> (1 616 + 78 lines) implementing video, input, audio, saves and ProcUI integration.</li>
+            <li>SDL2 on Wii U for the GX2 video output and AX audio; <strong>VPAD</strong> direct reads for the GamePad and SDL joystick for Pro / Classic controllers.</li>
+            <li>Background handling: rendering stops, audio pauses and resumes on return; QUIT returns to Aroma.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Big-endian / PowerPC fixes</h3>
+          <ul>
+            <li>TIM/CMP textures, geometry (<code>.prm</code>, <code>.trv</code>, <code>.trf</code>, <code>.trs</code>, <code>.ttf</code>), track sections and QOA headers are read with explicit <code>get_*_le</code> helpers instead of struct casts.</li>
+            <li>Framebuffer is <strong>RGBA8888</strong> (R, G, B, A in memory), not the little-endian ABGR8888 layout.</li>
+            <li>Audio is mixed as float and converted to <strong>AUDIO_S16MSB</strong> (44.1 kHz, stereo, 2048-frame buffer) for AX.</li>
+            <li><code>save.dat</code> uses the native PowerPC layout and is not compatible with PC save files.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Dual-screen output</h3>
+          <ul>
+            <li>Five modes: <strong>MIRROR</strong>, <strong>CLEAN TV</strong>, <strong>CLEAN PAD</strong>, <strong>GAMEPAD ONLY</strong>, <strong>TV ONLY</strong> — selectable in pause and in OPTIONS → DISPLAY.</li>
+            <li>In CLEAN modes the scene is copied to a second buffer right after the 3D pass, before the HUD; the 3D scene is never rendered twice.</li>
+            <li>Two SDL Wii U window targets plus exactly one <code>GX2SwapScanBuffers()</code> per frame; TV follows the system mode, GamePad has its own 854×480 target.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Software renderer &amp; video settings</h3>
+          <ul>
+            <li><code>render_software</code> is streamed as a GX2 texture; CPU buffer is flushed with <code>DCFlushRange()</code> before presentation; vsync is off so slow frames are not quantised to 30/20/15 fps.</li>
+            <li>Internal render resolution: 320×180, 400×225 (default), 480×270, 640×360, 800×450. HUD and menus stay in a logical 400×225 layout and scale proportionally.</li>
+            <li>DETAILS: HIGH (full), MEDIUM (shorter draw distance, half the particles), LOW (shorter draw distance, no particles, no ship shadows). Physics, AI and weapons are unaffected.</li>
+            <li>Renderer fast paths: flat opaque triangles, clip-space culling before perspective divide, configurable far plane and auto-shrinking end-credit headers.</li>
+            <li>16:9 letterbox / pillarbox on every output.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Gyro steering</h3>
+          <ul>
+            <li>GYRO STEERING: OFF, HYBRID (stick + gyro) or GYRO ONLY; SENSITIVITY 1–5; INVERT AXIS ON/OFF; RECENTER GYRO.</li>
+            <li>Neutral position is captured at race start, on resume and after pressing <strong>L3</strong>; menus and pause ignore the gyro.</li>
+            <li>GamePad buttons, sticks and gyro come from one VPAD sample queue per frame.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>GamePad rumble</h3>
+          <ul>
+            <li>VIBRATION toggle in OPTIONS and pause; off by default, saved in <code>wiiu_settings.dat</code>; enabling it fires one short confirmation pulse.</li>
+            <li>Pulses for wall / floor impacts (speed-dependent), ship collisions, mine, missile and projectile hits, and electric damage (repeated light pulses, stronger on hit).</li>
+            <li>Shields block hits and rumble; vibration stops on toggle off, pause, race end, scene change and background.</li>
+            <li>Only the GamePad motor is used (<code>VPADControlMotor</code> / <code>VPADStopMotor</code>); Pro and Classic controllers have no rumble.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Polish language &amp; UI pages</h3>
+          <ul>
+            <li>LANGUAGE (ENGLISH / POLSKI) is the first entry in OPTIONS and switches live, without a restart. Default is English.</li>
+            <li>All UI text is translated: main menu, options, controls, pause, results, HUD, title screen and the DISPLAY / GYRO pages. Team, pilot, class and track names, credits and intro stay as they are.</li>
+            <li>Strings live in <code>i18n.h/.c</code>; a separate <code>font_pl.h</code> atlas adds Ą Ć Ę Ł Ń Ó Ś Ź Ż to the original font (used only in Polish mode). The font has no <code>?</code> or <code>!</code> glyphs.</li>
+            <li>New <code>wiiu_options.c/.h</code> pages add LANGUAGE, DISPLAY, GYRO and VIBRATION to the main options and pause menus.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Saves &amp; settings migration</h3>
+          <ul>
+            <li>Port settings go into a separate <code>wiiu_settings.dat</code> (format version 3); <code>save.dat</code> keeps its old layout.</li>
+            <li>Version 1 and 2 settings files are migrated on first launch: language defaults to ENGLISH, vibration to OFF.</li>
+            <li>New save folder <code>sd:/wiiu/apps/WIIUpout/saves/</code>; old <code>/wiiu/apps/wipeout/saves/</code> files are copied once if missing.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Title screen &amp; intro</h3>
+          <ul>
+            <li>Custom WIIUpout title art (<code>wiptitle.rgba</code>) with “port by gramodrana”, shown as “NACIŚNIJ A” in Polish mode.</li>
+            <li>The build starts directly on the title screen; the optional MPEG intro (<code>pl_mpeg</code>) was unstable on the 32-bit big-endian Espresso, so it is skipped. Races, menus, HUD and audio work normally.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Build, packaging &amp; deployment</h3>
+          <ul>
+            <li>Top-level <code>Makefile</code>: devkitPPC + wut + Wii U SDL2, <code>elf2rpl</code> and <code>wuhbtool</code> producing <code>WIIUpout.wuhb</code> with content, icon and TV / DRC splash screens.</li>
+            <li><code>tools/make_assets.py</code> generates the icon, splash screens and title art; <code>tools/make_pl_font.py</code> generates the Polish glyph atlas and previews.</li>
+            <li><code>deploy.sh</code> uploads the WUHB over FTP (<code>curl -T</code>) to FTPiiU / FTPiiU Everywhere, default port 50000.</li>
+          </ul>
+        </article>
+
+        <article class="change">
+          <h3>Documentation</h3>
+          <ul>
+            <li>Bilingual README (<a href="https://github.com/multicolor-rgb/WIIUPout/blob/main/README.md">English</a> / <a href="https://github.com/multicolor-rgb/WIIUPout/blob/main/README.pl.md">Polish</a>) and this GitHub Pages site with screenshots and release downloads.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUILD -->
+  <section class="section" id="build">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">From source</span>
+        <h2>Build it yourself</h2>
+        <p>Requirements: devkitPro with devkitPPC, wut and wiiu-portlibs (SDL2 2.28 / 2.32 with Wii U flags), plus <code>elf2rpl</code> and <code>wuhbtool</code>. The repository does not contain the game data — put your own wipEout data in <code>content/wipeout/</code>.</p>
+      </div>
+
+      <pre><code>export DEVKITPRO=/opt/devkitpro
+make -j4
+# or without exporting:
+make DEVKITPRO=/opt/devkitpro -j4
+
+# result: WIIUpout.wuhb
+
+# upload to a Wii U running FTPiiU (port 50000 by default)
+./deploy.sh 192.168.1.50 50000</code></pre>
+
+      <div class="callout warn">
+        <strong>Repository contents.</strong> The source tree, <code>assets/</code>, <code>tools/</code> and this site are in git. The copyrighted game data (<code>content/wipeout/</code>) and build outputs are ignored; the prebuilt WUHB with embedded data is published as a release asset.
+      </div>
+    </div>
+  </section>
+
+  <!-- CREDITS -->
+  <section class="section" id="credits">
+    <div class="container">
+      <div class="section-head">
+        <span class="kicker">Credits</span>
+        <h2>Standing on their shoulders</h2>
+        <p>WIIUpout exists because of the people below. Please support and credit the original author of wipeout-rewrite.</p>
+      </div>
+
+      <div class="credit-grid">
+        <article class="credit">
+          <span class="role">Wii U port</span>
+          <h3>gramodrana</h3>
+          <div class="who">Port author</div>
+          <p>Created the Wii U backend, dual-screen modes, gyro, rumble, Polish localisation, build system and all port-specific changes.</p>
+          <p>Credited in the app metadata (<code>APP_AUTHOR</code>) and on the title screen.</p>
+        </article>
+        <article class="credit">
+          <span class="role">Based on</span>
+          <h3>Dominic Szablewski</h3>
+          <div class="who">phoboslab — wipeout-rewrite</div>
+          <p>Author of <a href="https://github.com/phoboslab/wipeout-rewrite">wipeout-rewrite</a>, the open re-implementation of wipEout that this port is built on.</p>
+          <p>Base commit: <code>b425ecb</code> (27 September 2026).</p>
+        </article>
+        <article class="credit">
+          <span class="role">Original game</span>
+          <h3>Psygnosis</h3>
+          <div class="who">wipEout (1995)</div>
+          <p>The original anti-gravity racing game for the PlayStation, published by Psygnosis in 1995. wipEout, its teams, tracks, music and art belong to their respective rights holders.</p>
+        </article>
+      </div>
+
+      <div class="callout warn">
+        <strong>License.</strong> Upstream wipeout-rewrite ships without a license and explicitly forbids commercial use. WIIUpout is a free, non-commercial fan port and adds no new license to the upstream code. The game data embedded in the release WUHB is not part of the repository and remains the property of its owners. wipEout is a trademark of its respective owner; this project is not affiliated with or endorsed by Sony, Psygnosis or Nintendo.
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>WIIUpout — an unofficial, non-commercial Wii U fan port of wipEout. Built with devkitPro, wut and SDL2.</p>
+    <div class="footer-links">
+      <a href="https://github.com/multicolor-rgb/WIIUPout">GitHub</a>
+      <a href="https://github.com/multicolor-rgb/WIIUPout/releases">Releases</a>
+      <a href="https://github.com/phoboslab/wipeout-rewrite">wipeout-rewrite</a>
+      <a href="pl/" lang="pl" hreflang="pl">Polski</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,274 +1,377 @@
 # WIIUpout — Nintendo Wii U (Aroma)
 
-Natywny port `phoboslab/wipeout-rewrite` na Nintendo Wii U w formie paczki
-`WIIUpout.wuhb` (Aroma / WUHB). Port Wii U: **gramodrana**.
+**English** | [Polski](README.pl.md)
 
-## Co jest w paczce
+[![Release](https://img.shields.io/github/v/release/multicolor-rgb/WIIUPout?style=flat-square)](https://github.com/multicolor-rgb/WIIUPout/releases/latest)
+[![Platform](https://img.shields.io/badge/platform-Nintendo%20Wii%20U%20(Aroma)-ff8a1f?style=flat-square)](#installation)
+[![Format](https://img.shields.io/badge/package-WUHB-3fd6ff?style=flat-square)](#installation)
+[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-3fd6ff?style=flat-square)](https://multicolor-rgb.github.io/WIIUPout/)
 
-- `WIIUpout.wuhb` — gotowa aplikacja z osadzonymi danymi gry (`content/wipeout/`),
-  ikoną, ekranami startowymi TV/DRC i metadanymi.
-- `Makefile` — budowanie przez `devkitPPC` + `wut` + port SDL2 dla Wii U;
-  finalny krok używa `wuhbtool`.
-- `wipeout-rewrite/` — źródła gry; backend Wii U to
-  `wipeout-rewrite/src/platform_wiiu.c` i `platform_wiiu.h`.
-- `content/wipeout/` — dane gry oraz ekran tytułowy WIIUpout
-  (`content/wipeout/wiiupout/wiptitle.rgba`).
-- `assets/` — ikona i splashscreeny TV/DRC.
-- `deploy.sh` — wysyłka po FTP przez `curl -T`.
-- `tools/make_assets.py` — generator ikony, splashscreenów i ekranu tytułowego.
+A native Nintendo Wii U port of [`phoboslab/wipeout-rewrite`](https://github.com/phoboslab/wipeout-rewrite),
+packaged as `WIIUpout.wuhb` for Aroma. **Port author: gramodrana.**
+Based on wipeout-rewrite by **Dominic Szablewski (phoboslab)**, upstream commit
+[`b425ecb`](https://github.com/phoboslab/wipeout-rewrite/commit/b425ecb3b3250e4fdcb4462b72c3fb9679a1eb59).
 
-## Funkcje Wii U
+| Title screen | Race (Polish UI) |
+|---|---|
+| ![Title screen](docs/assets/screenshots/01_title.webp) | ![Race with Polish HUD](docs/assets/screenshots/07_race_pl.webp) |
 
-### Ekrany TV i GamePad
+More screenshots: [project site](https://multicolor-rgb.github.io/WIIUPout/#screenshots) · [Polish version](README.pl.md).
 
-W pauzie (`DISPLAY`) oraz w głównym menu (`OPTIONS > DISPLAY`) można wybrać:
+## Installation
+
+You need a Wii U with [Aroma](https://aroma.foryour.cafe/) and an SD card. The
+prebuilt package already contains the game data — no extra files are needed.
+
+1. Download `WIIUpout.wuhb` (148 MB) from the
+   [latest release](https://github.com/multicolor-rgb/WIIUPout/releases/latest)
+   and check it against `SHA256SUMS.txt`.
+2. Copy it to the SD card (FAT32):
+
+   ```
+   /wiiu/apps/WIIUpout/WIIUpout.wuhb
+   ```
+
+3. Launch **WIIUpout** from the Aroma Wii U Menu / Homebrew Launcher. Use
+   **QUIT** in the main menu to return to Aroma.
+
+Saves and settings live in `sd:/wiiu/apps/WIIUpout/saves/`. On first launch,
+files from the older `sd:/wiiu/apps/wipeout/saves/` folder are copied
+automatically if they are missing in the new location; the old saves are left
+untouched. `wiiu_settings.dat` (port options) sits next to `save.dat` (records).
+
+## What is in the package
+
+- `WIIUpout.wuhb` — ready-to-run application with the game data
+  (`content/wipeout/`), icon, TV/DRC splash screens and metadata embedded.
+- `Makefile` — build with `devkitPPC` + `wut` + SDL2 for Wii U; the final step
+  uses `wuhbtool`.
+- `wipeout-rewrite/` — game sources; the Wii U backend is
+  `wipeout-rewrite/src/platform_wiiu.c` and `platform_wiiu.h`.
+- `content/wipeout/` — game data and the WIIUpout title art
+  (`content/wipeout/wiiupout/wiptitle.rgba`). Not included in git; see
+  [Building](#building).
+- `assets/` — icon and TV/DRC splash screens.
+- `deploy.sh` — FTP upload with `curl -T`.
+- `tools/make_assets.py` — generator for the icon, splash screens and title art.
+- `docs/` — bilingual GitHub Pages site (EN at `/`, PL at `/pl/`).
+
+## Wii U features
+
+### TV and GamePad screens
+
+In pause (`DISPLAY`) and in the main menu (`OPTIONS > DISPLAY`) you can choose:
 
 | SCREEN MODE | TV | GamePad |
 |---|---|---|
-| `MIRROR` | pełny obraz | pełny obraz |
-| `CLEAN TV` | czysta scena | pełny HUD |
-| `CLEAN PAD` | pełny HUD | czysta scena |
-| `GAMEPAD ONLY` | wyłączony | pełny obraz |
-| `TV ONLY` | pełny obraz | wyłączony |
+| `MIRROR` | full picture | full picture |
+| `CLEAN TV` | clean scene | full HUD |
+| `CLEAN PAD` | full HUD | clean scene |
+| `GAMEPAD ONLY` | disabled | full picture |
+| `TV ONLY` | full picture | disabled |
 
-- `CLEAN` oznacza scenę 3D bez HUD, licznika FPS i napisu „DEMO MODE”.
-- Podczas pauzy i ekranów wyników menu jest pokazywane na obu aktywnych
-  ekranach, ale HUD znika, więc `CLEAN TV` pozostaje czysty również w pauzie.
-- `GAMEPAD ONLY` wyłącza wyjście TV, a `TV ONLY` wyłącza ekran GamePada.
-- W trybie `CLEAN` scena jest kopiowana do drugiego bufora zaraz po
-  narysowaniu 3D, przed HUD-em; 3D nie jest renderowane drugi raz.
-- Wyjścia są prezentowane przez dwa cele SDL Wii U (`SDL_WINDOW_WIIU_TV_ONLY`,
-  `SDL_WINDOW_WIIU_GAMEPAD_ONLY`, `SDL_WINDOW_WIIU_PREVENT_SWAP`) z dokładnie
-  jednym `GX2SwapScanBuffers()` na klatkę.
+- `CLEAN` means the 3D scene without the HUD, FPS counter or "DEMO MODE" label.
+- During pause and results screens the menu is shown on both active screens, but
+  the HUD is gone, so `CLEAN TV` stays clean in pause as well.
+- `GAMEPAD ONLY` turns the TV output off and `TV ONLY` turns the GamePad screen
+  off.
+- In `CLEAN` mode the scene is copied to the second buffer right after the 3D
+  pass, before the HUD; the 3D scene is never rendered twice.
+- Output is presented through two SDL Wii U targets (`SDL_WINDOW_WIIU_TV_ONLY`,
+  `SDL_WINDOW_WIIU_GAMEPAD_ONLY`, `SDL_WINDOW_WIIU_PREVENT_SWAP`) with exactly
+  one `GX2SwapScanBuffers()` per frame.
 
-### Rozdzielczość i detale
+### Resolution and detail
 
-W `DISPLAY` (pauza i menu główne):
+In `DISPLAY` (pause and main menu):
 
-- `RENDER RESOLUTION`: `320X180`, `400X225` (domyślnie), `480X270`,
-  `640X360`, `800X450` (eksperymentalna).
-- `DETAILS`: `LOW`, `MEDIUM`, `HIGH` (domyślnie).
+- `RENDER RESOLUTION`: `320X180`, `400X225` (default), `480X270`, `640X360`,
+  `800X450` (experimental).
+- `DETAILS`: `LOW`, `MEDIUM`, `HIGH` (default).
 
-Rozdzielczość dotyczy renderowania wewnątrz gry; obraz jest potem skalowany
-do natywnego trybu TV Wii U. Zmiana działa od następnej klatki, bez restartu.
-HUD i menu są liczone w logicznym układzie 400×225 i proporcjonalnie
-skalowane, więc nie kurczą się przy wyższych rozdzielczościach.
+The resolution applies to in-game rendering; the image is then scaled to the
+native Wii U TV mode. A change takes effect on the next frame, without a
+restart. HUD and menus use the logical 400×225 layout and scale proportionally,
+so they do not shrink at higher resolutions.
 
-`DETAILS` zmienia tylko warstwę graficzną (fizyka, kolizje, AI i broń bez
-zmian):
+`DETAILS` changes only the graphics layer (physics, collisions, AI and weapons
+are unchanged):
 
-- `HIGH` — obecny obraz, pełny zasięg i wszystkie efekty.
-- `MEDIUM` — mniejszy zasięg rysowania, połowa cząsteczek.
-- `LOW` — mniejszy zasięg, brak cząsteczek i cieni statków.
+- `HIGH` — current image, full far plane and all effects.
+- `MEDIUM` — shorter draw distance, half the particles.
+- `LOW` — shorter draw distance, no particles and no ship shadows.
 
-640×360 to 2,56× więcej pikseli niż 400×225, a 800×450 — 4× więcej, więc
-wyższe ustawienia są świadomym kompromisem jakości i FPS na Espresso.
+640×360 has 2.56× more pixels than 400×225, and 800×450 has 4× more, so the
+higher settings are a deliberate quality/FPS trade-off on the Espresso.
 
-### Sterowanie żyroskopem
+### Gyro steering
 
-W pauzie (`GYRO`) i w menu głównym (`OPTIONS > GYRO`):
+In pause (`GYRO`) and in the main menu (`OPTIONS > GYRO`):
 
-- `GYRO STEERING`: `OFF`, `HYBRID` (drążek + żyroskop), `GYRO ONLY`.
+- `GYRO STEERING`: `OFF`, `HYBRID` (stick + gyro), `GYRO ONLY`.
 - `SENSITIVITY`: 1–5.
-- `INVERT AXIS`: `OFF` / `ON` (kierunek przechyłu).
-- `RECENTER GYRO`: ponowne ustawienie położenia neutralnego.
+- `INVERT AXIS`: `OFF` / `ON` (tilt direction).
+- `RECENTER GYRO`: resets the neutral position.
 
-Sterowanie żyroskopowe korzysta z GamePada (VPAD) i działa tylko podczas
-aktywnego wyścigu; menu i pauza go ignorują. Neutralne położenie jest łapane
-przy starcie, wznowieniu i po naciśnięciu **L3**. GamePad jest czytany
-bezpośrednio przez `VPADRead` (przyciski, drążki i żyroskop z jednej kolejki
-próbek), a Pro Controller / Classic Controller przez SDL.
+Gyro steering uses the GamePad (VPAD) and is active only during a race; menus
+and pause ignore it. The neutral position is captured at race start, on resume
+and after pressing **L3**. The GamePad is read directly through `VPADRead`
+(buttons, sticks and gyro from one sample queue), while the Pro Controller /
+Classic Controller are handled through SDL.
 
-### Wibracje GamePada
+### GamePad rumble
 
-W `OPTIONS` oraz w menu pauzy dostępny jest przełącznik `VIBRATION`
-(`WIBRACJE`) z wartościami `OFF` / `ON` (`WYŁ.` / `WŁ.`).
-Domyślnie wibracje są wyłączone; włączenie wykonuje krótki pulse
-potwierdzający. Ustawienie jest zapisywane w `wiiu_settings.dat`.
+`OPTIONS` and the pause menu have a `VIBRATION` toggle (`OFF` / `ON`). It is off
+by default; enabling it fires one short confirmation pulse. The setting is
+stored in `wiiu_settings.dat`.
 
-Wibracje obsługuje wyłącznie silnik GamePada (`VPADControlMotor` /
-`VPADStopMotor`); Pro Controller i Classic Controller nie mają wibracji.
-Gdy opcja jest włączona, krótkie pulse'e pojawiają się przy:
+Rumble is handled only by the GamePad motor (`VPADControlMotor` /
+`VPADStopMotor`); the Pro Controller and Classic Controller have no rumble.
+With the option on, short pulses appear on:
 
-- uderzeniu w ścianę lub podłoże (siła zależna od prędkości),
-- zderzeniu z innym statkiem,
-- trafieniu miną, rakietą lub pociskiem,
-- porażeniu prądem (powtarzany lekki pulse oraz mocniejszy przy trafieniu).
+- wall or floor impacts (strength depends on speed),
+- collisions with other ships,
+- mine, missile or projectile hits,
+- electric damage (repeated light pulses plus a stronger one on hit).
 
-Tarcza blokuje trafienia i wibracje. Wibracje zatrzymują się natychmiast
-przy wyłączeniu opcji, pauzie, zakończeniu wyścigu, zmianie sceny oraz
-przejściu aplikacji w tło.
+Shields block hits and rumble. Vibration stops immediately when the option is
+turned off, on pause, race end, scene change and when the app goes to the
+background.
 
-### Język polski
+### Polish language
 
-Gra ma opcjonalny język polski interfejsu. Przełącznik `LANGUAGE`
-(`ENGLISH` / `POLSKI`) jest pierwszą pozycją w `OPTIONS` i działa od razu,
-bez restartu. Domyślnie aktywny jest angielski.
+The game has an optional Polish interface. The `LANGUAGE` switch
+(`ENGLISH` / `POLSKI`) is the first entry in `OPTIONS` and applies instantly,
+without a restart. English is active by default.
 
-- Tłumaczone jest całe UI: menu główne, opcje, sterowanie, pauza, wyniki,
-  HUD, ekran tytułowy oraz strony `DISPLAY` / `GYRO`.
-- Bez zmian zostają: nazwy zespołów, pilotów, klas i torów, credits oraz
-  intro (napisy są wypalone w wideo).
-- Napisy pochodzą z `wipeout-rewrite/src/wipeout/i18n.h/.c` (tabela EN/PL).
-  Font `drfonts` ma tylko `A–Z`, `0–9`, `:` i `.`, więc polskie wielkie
-  litery `Ą Ć Ę Ł Ń Ó Ś Ź Ż` dokłada osobny atlas `font_pl.h` (generowany
-  przez `tools/make_pl_font.py`). W trybie angielskim oryginalny font jest
-  używany bez zmian.
-- W napisach nie ma `?` ani `!` — font nie ma takich glifów.
-- Na Wii U ekran tytułowy w trybie PL pokazuje `NACIŚNIJ A`.
+- All UI text is translated: main menu, options, controls, pause, results, HUD,
+  title screen and the `DISPLAY` / `GYRO` pages.
+- Unchanged: team, pilot, class and track names, credits and the intro (its
+  captions are baked into the video).
+- Strings come from `wipeout-rewrite/src/wipeout/i18n.h/.c` (EN/PL table). The
+  `drfonts` font only has `A–Z`, `0–9`, `:` and `.`, so the Polish capitals
+  `Ą Ć Ę Ł Ń Ó Ś Ź Ż` are added by a separate atlas, `font_pl.h` (generated by
+  `tools/make_pl_font.py`). In English mode the original font is used unchanged.
+- The font has no `?` or `!` glyphs, so the strings contain neither.
+- On Wii U the title screen shows `NACIŚNIJ A` in Polish mode.
 
-### Zapis ustawień i migracja
+### Saves and migration
 
-- Ustawienia WIIUpout (ekrany, rozdzielczość, detale, żyroskop, język,
-  wibracje) są w osobnym pliku `wiiu_settings.dat`; `save.dat` z postępami i
-  rekordami ma dawny układ. Format `wiiu_settings.dat` to wersja 3; pliki
-  wersji 1 i 2 są przy pierwszym uruchomieniu migrowane bez utraty ustawień
-  (dla wersji 1 język = `ENGLISH`; wibracje w obu przypadkach = `OFF`).
-- Nowy katalog zapisów:
-  `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logiczne
+- WIIUpout settings (screens, resolution, details, gyro, language, vibration)
+  live in a separate `wiiu_settings.dat`; the progress and records file
+  `save.dat` keeps its old layout. `wiiu_settings.dat` is format version 3;
+  version 1 and 2 files are migrated on first launch without losing settings
+  (for version 1 the language becomes `ENGLISH`; vibration is `OFF` in both
+  cases).
+- New save folder: `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logical
   `sd:/wiiu/apps/WIIUpout/saves/`).
-- Przy pierwszym uruchomieniu pliki z dawnego
-  `fs:/vol/external01/wiiu/apps/wipeout/saves/` są kopiowane do nowej
-  lokalizacji, jeśli w nowej ich nie ma. Stare zapisy nie znikają.
+- On first launch, files from the old
+  `fs:/vol/external01/wiiu/apps/wipeout/saves/` are copied to the new location
+  if they are missing there. Old saves are not removed.
 
-## Architektura portu
+## Port architecture
 
-### Wideo
+### Video
 
-Wykorzystano `render_software` wpuszczany jako tekstura strumieniowa do
-renderera GX2 z SDL2 dla Wii U:
+`render_software` is fed as a streaming texture to the GX2 renderer from SDL2
+for Wii U:
 
-- domyślny framebuffer: **400×225** (16:9), format **`SDL_PIXELFORMAT_RGBA8888`**
-  (na big-endian Wii U kolejność bajtów w pamięci to R, G, B, A, zgodnie z `rgba_t`),
-- wyjście: bieżący tryb TV Wii U (480p / 720p / 1080p) — skalar GX2 powiększa
-  obraz z filtrowaniem liniowym; GamePad ma osobny cel 854×480,
-- zachowanie proporcji 16:9 przez letterbox/pillarbox na każdym wyjściu,
-- bufor CPU jest czyszczony przez `DCFlushRange()` przed prezentacją GX2,
-- vsync jest wyłączony (`SDL_RENDERER_ACCELERATED` bez
-  `SDL_RENDERER_PRESENTVSYNC`), żeby wolne klatki nie były kwantyzowane przez
-  oczekiwanie na 60 Hz do 30/20/15 fps.
+- Default framebuffer: **400×225** (16:9), format **`SDL_PIXELFORMAT_RGBA8888`**
+  (on big-endian Wii U the memory byte order is R, G, B, A, matching `rgba_t`).
+- Output: the current Wii U TV mode (480p / 720p / 1080p) — the GX2 scaler
+  enlarges the image with linear filtering; the GamePad has its own 854×480
+  target.
+- 16:9 is preserved with letterbox/pillarbox on every output.
+- The CPU buffer is cleaned with `DCFlushRange()` before GX2 presentation.
+- Vsync is off (`SDL_RENDERER_ACCELERATED` without
+  `SDL_RENDERER_PRESENTVSYNC`) so slow frames are not quantised by waiting for
+  60 Hz to 30/20/15 fps.
 
-W `render_software.c`:
+In `render_software.c`:
 
-- płaskie trójkąty z nieprzezroczystym kolorem wierzchołków mają szybką
-  ścieżkę z całkowitoliczbową modulacją koloru i blendingiem,
-- trójkąty w całości poza płaszczyznami clip-space są odrzucane przed
-  dzieleniem perspektywicznym i sortowaniem,
-- zasięg rysowania (`far_plane`) jest konfigurowalny w runtime przez `DETAILS`,
-- długie nagłówki napisów końcowych są automatycznie zmniejszane, aby mieściły
-  się w buforze.
+- Flat triangles with an opaque vertex colour have a fast path with integer
+  colour modulation and blending.
+- Triangles entirely outside the clip-space planes are rejected before the
+  perspective divide and sorting.
+- The draw distance (`far_plane`) is configurable at runtime through `DETAILS`.
+- Long end-credits headers are scaled down automatically to fit the buffer.
 
-### Big-Endian / PowerPC
+### Big-endian / PowerPC
 
-- TIM/CMP, geometria `.prm/.trv/.trf/.trs/.ttf`, sekcje torów i nagłówki QOA
-  są czytane przez jawne funkcje `get_*_le` / `get_*` (kolejność big-endian
-  zależna od formatu danych), a nie przez rzutowanie struktur plików.
-- Framebuffer/tekstura ekranu: `RGBA8888` (R,G,B,A w pamięci), a nie
-  `ABGR8888` używany na platformach little-endian.
-- Ekran tytułowy WIIUpout jest generowany jako surowe RGBA
-  (`wiptitle.rgba`), kopiowane do tekstury gry.
-- Audio: silnik miksuje `float`, backend Wii U konwertuje próbki do
-  `AUDIO_S16MSB` (LPCM16 big-endian) wymaganego przez AX.
-- Zapis `save.dat` jest natywny dla PowerPC (ten sam układ structu przy
-  zapisie i odczycie); nie jest kompatybilny z plikami zapisu z PC.
+- TIM/CMP textures, `.prm/.trv/.trf/.trs/.ttf` geometry, track sections and QOA
+  headers are read through explicit `get_*_le` / `get_*` functions (the endianness
+  depends on the data format) instead of casting file structs.
+- Framebuffer/texture: `RGBA8888` (R,G,B,A in memory), not the `ABGR8888` used
+  on little-endian platforms.
+- The WIIUpout title art is generated as raw RGBA (`wiptitle.rgba`) and copied
+  into the game texture.
+- Audio: the engine mixes `float`; the Wii U backend converts samples to
+  `AUDIO_S16MSB` (LPCM16 big-endian) as required by AX.
+- `save.dat` is native to PowerPC (the same struct layout on write and read) and
+  is not compatible with PC save files.
 
-### Ścieżki
+### Paths
 
-W `wut` karta SD jest montowana jako `fs:/vol/external01`, więc logiczne
-ścieżki `sd:/wiiu/apps/WIIUpout/...` są realizowane przez
-`fs:/vol/external01/wiiu/apps/WIIUpout/...`. Nie należy wywoływać `mkdir()`
-ani `stat()` bezpośrednio na `sd:` — `wut`/newlib nie ma urządzenia `sd`
-i część wrapperów (m.in. `mkdir`) indeksuje `devoptab_list[-1]`, co powoduje
-crash na konsoli i w Cemu.
+`wut` mounts the SD card as `fs:/vol/external01`, so logical
+`sd:/wiiu/apps/WIIUpout/...` paths are realised as
+`fs:/vol/external01/wiiu/apps/WIIUpout/...`. Do not call `mkdir()` or `stat()`
+directly on `sd:` — `wut`/newlib has no `sd` device and some wrappers
+(including `mkdir`) index `devoptab_list[-1]`, which crashes on the console and
+in Cemu.
 
-Dane gry (`name` zaczyna się od `wipeout/...`):
+Game data (`name` starts with `wipeout/...`):
 
-1. `fs:/vol/content/wipeout/...` (osadzone w WUHB),
-2. `fs:/vol/external01/wiiu/apps/wipeout/wipeout/...` (logiczne
+1. `fs:/vol/content/wipeout/...` (embedded in the WUHB),
+2. `fs:/vol/external01/wiiu/apps/wipeout/wipeout/...` (logical
    `sd:/wiiu/apps/wipeout/wipeout/...`).
 
-Zapisy: `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logiczne
-`sd:/wiiu/apps/WIIUpout/saves/`). Katalog jest tworzony przy starcie.
+Saves: `fs:/vol/external01/wiiu/apps/WIIUpout/saves/` (logical
+`sd:/wiiu/apps/WIIUpout/saves/`). The directory is created at start-up.
 
-### Intro i ekran tytułowy
+### Intro and title screen
 
-Na Wii U build startuje bezpośrednio z ekranem tytułowym WIIUpout
-(„WIIUpout / port by gramodrana”). Opcjonalne intro MPEG (`pl_mpeg`) było
-niestabilne na 32-bitowym big-endian Espresso; reszta gry, łącznie z menu,
-wyścigami, HUD-em i dźwiękiem, działa poprawnie.
+The Wii U build starts directly on the WIIUpout title screen ("WIIUpout / port
+by gramodrana"). The optional MPEG intro (`pl_mpeg`) was unstable on the
+32-bit big-endian Espresso; the rest of the game — menus, races, HUD and sound —
+works correctly.
 
-## Sterowanie
+## Controls
 
-GamePad (bezpośrednio przez VPAD) oraz Wii U Pro Controller / Classic
-Controller (przez surowe API joysticków SDL2):
+GamePad (directly through VPAD) and Wii U Pro Controller / Classic Controller
+(through the raw SDL2 joystick API):
 
-| Przycisk | Akcja |
+| Button | Action |
 |---|---|
-| Lewy analog / D-pad ← → | sterowanie (analogowo) |
-| D-pad / lewy analog ↑ ↓ | nawigacja w menu |
-| A lub ZR | thrust |
-| B lub X | broń (B dodatkowo „wstecz” w menu) |
-| ZL lub L | lewy airbrake |
-| R | prawy airbrake |
-| Plus | start / pauza / potwierdzenie |
-| Minus | zmiana kamery (Y) / „wstecz” w menu (Select) |
-| L3 (wciśnięcie lewego drążka) | recenter żyroskopu |
+| Left stick / D-pad ← → | steering (analog on the stick) |
+| D-pad / left stick ↑ ↓ | menu navigation |
+| A or ZR | thrust |
+| B or X | weapon (B also goes back in menus) |
+| ZL or L | left airbrake |
+| R | right airbrake |
+| Plus | start / pause / confirm |
+| Minus | change camera (Y) / back in menus (Select) |
+| L3 (press left stick) | recenter gyro |
 
-Wyjście z gry: menu główne → `QUIT` (powrót do menu Wii U/Aroma).
-Home/ProcUI jest obsługiwany przez sterownik wideo SDL2: w tle aplikacja nie
-renderuje, pauzuje audio i czeka na powrót lub żądanie zamknięcia.
+Quitting the game: main menu → `QUIT` (returns to the Wii U / Aroma menu).
+Home/ProcUI is handled by the SDL2 video driver: in the background the app does
+not render, pauses audio and waits to return or to be closed.
 
 ## Audio
 
-- SDL2 Wii U / AX: 44 100 Hz, stereo, `AUDIO_S16MSB`, bufor 2048 ramek
-  (ok. 46 ms), podwójne/triple buforowanie po stronie sterownika AX.
-- Mikser gry działa w wątku audio SDL2; konwersja float → S16MSB odbywa się
-  w `platform_audio_callback()`.
-- Audio jest wstrzymywane w tle i wznawiane po powrocie do foregroundu.
+- SDL2 Wii U / AX: 44 100 Hz, stereo, `AUDIO_S16MSB`, 2048-frame buffer
+  (about 46 ms), double/triple buffering on the AX driver side.
+- The game mixer runs on the SDL2 audio thread; float → S16MSB conversion
+  happens in `platform_audio_callback()`.
+- Audio is paused in the background and resumed when returning to the
+  foreground.
 
-## Budowanie
+## Building
 
-Wymagany jest devkitPro z `devkitPPC`, `wut`, `wiiu-portlibs` (SDL2 2.28/2.32
-z flagami Wii U) oraz narzędziami `elf2rpl`/`wuhbtool`:
+You need devkitPro with `devkitPPC`, `wut`, `wiiu-portlibs` (SDL2 2.28/2.32
+with Wii U flags) and the `elf2rpl`/`wuhbtool` tools:
 
 ```sh
 export DEVKITPRO=/opt/devkitpro
 make -j4
 ```
 
-lub bez eksportu:
+or without exporting:
 
 ```sh
 make DEVKITPRO=/opt/devkitpro -j4
 ```
 
-Wynik: `WIIUpout.wuhb`.
+Result: `WIIUpout.wuhb`.
 
-Ikona, splashscreeny i ekran tytułowy są generowane przez:
+The repository does not ship the game data. To build a WUHB with data, put your
+own copy of the wipEout data (PSX NTSC + PC common models, as expected by
+wipeout-rewrite) into `content/wipeout/`; the included
+`content/wipeout/game_data_goes_here.txt` explains the layout. The release WUHB
+is built this way.
+
+Icon, splash screens and title art are generated by:
 
 ```sh
 python3 tools/make_assets.py
 ```
 
-Atlas polskich liter (`wipeout-rewrite/src/wipeout/font_pl.h`) jest już
-dołączony do źródeł. Można go odtworzyć lub wygenerować podgląd przez:
+The Polish glyph atlas (`wipeout-rewrite/src/wipeout/font_pl.h`) is already
+included in the sources. You can recreate it or generate a preview with:
 
 ```sh
 python3 tools/make_pl_font.py
 python3 tools/make_pl_font.py --preview /tmp/pl_font.png
 ```
 
-## Wdrożenie
+## Deployment
 
 ```sh
-./deploy.sh <IP_WIIU> [PORT]
-# np.
+./deploy.sh <WIIU_IP> [PORT]
+# e.g.
 ./deploy.sh 192.168.1.50 50000
 ```
 
-Skrypt używa `curl -T` i wysyła plik do
-`/wiiu/apps/WIIUpout/WIIUpout.wuhb` na SD karty Wii U. Domyślny port to `50000`
-(FTPiiU Everywhere); można podać inny jako drugi argument lub przez
-`FTPIIU_PORT`. Po wgraniu uruchom **WIIUpout** z menu Aroma. Stare zapisy z
-`/wiiu/apps/wipeout/saves/` zostaną automatycznie skopiowane przy pierwszym
-uruchomieniu.
+The script uses `curl -T` and uploads the file to
+`/wiiu/apps/WIIUpout/WIIUpout.wuhb` on the Wii U SD card. The default port is
+`50000` (FTPiiU Everywhere); pass a different one as the second argument or via
+`FTPIIU_PORT`. After uploading, launch **WIIUpout** from the Aroma menu. Old
+saves from `/wiiu/apps/wipeout/saves/` are copied automatically on first launch.
+
+## What changed compared to upstream
+
+Base: `phoboslab/wipeout-rewrite` at `b425ecb` — 21 upstream files modified
+(+864 / −171 lines) and 2 133 lines of new Wii U sources
+(`platform_wiiu.c/.h`, `wiiu_options.c/.h`, `i18n.c/.h`, `font_pl.h`).
+A detailed, illustrated list is on the [project site](https://multicolor-rgb.github.io/WIIUPout/#changes).
+
+- **New Wii U platform backend** (`platform_wiiu.c/.h`): SDL2 GX2 video and AX
+  audio, direct VPAD reads for the GamePad (buttons, sticks, gyro, rumble),
+  SDL joystick for Pro/Classic controllers, ProcUI background handling.
+- **Big-endian fixes**: explicit little-endian readers for TIM/CMP, geometry,
+  track sections and QOA headers; `RGBA8888` framebuffer; float → `S16MSB`
+  audio conversion; native PowerPC `save.dat`.
+- **Dual-screen modes**: MIRROR, CLEAN TV, CLEAN PAD, GAMEPAD ONLY, TV ONLY;
+  single 3D pass with buffer copy for the clean output; one
+  `GX2SwapScanBuffers()` per frame.
+- **Renderer and video options**: streamed software renderer, vsync off,
+  runtime resolution (320×180 … 800×450), DETAILS LOW/MEDIUM/HIGH, renderer
+  fast paths and clip-space culling.
+- **Gyro steering**: OFF / HYBRID / GYRO ONLY, sensitivity, axis inversion,
+  recenter on L3.
+- **GamePad rumble**: optional vibration for impacts, collisions, weapons and
+  electric damage.
+- **Polish localisation**: EN/PL string table, `font_pl.h` glyph atlas,
+  translated menus, HUD, title screen and options pages.
+- **New options and pause pages**: LANGUAGE, DISPLAY, GYRO, VIBRATION.
+- **Settings and saves**: `wiiu_settings.dat` v3 with v1/v2 migration, new save
+  folder and one-time copy of old saves.
+- **Title screen and intro**: custom WIIUpout title art; MPEG intro skipped on
+  Wii U because `pl_mpeg` was unstable on Espresso.
+- **Build, packaging and tools**: top-level `Makefile`, `wuhbtool` WUHB
+  packaging, `tools/make_assets.py`, `tools/make_pl_font.py`, `deploy.sh`.
+- **Documentation**: bilingual README and bilingual GitHub Pages site with
+  screenshots.
+
+## Credits and license
+
+- **Wii U port:** gramodrana — port author (`APP_AUTHOR` in the Makefile, title
+  screen credit).
+- **Based on:** [wipeout-rewrite](https://github.com/phoboslab/wipeout-rewrite)
+  by **Dominic Szablewski (phoboslab)**, commit `b425ecb`.
+- **Original game:** wipEout (1995), published by Psygnosis. Names, teams,
+  tracks, music and art belong to their respective rights holders.
+- **Repository / release maintenance:** multicolor-rgb.
+
+Upstream wipeout-rewrite ships **without a license** and explicitly forbids
+commercial use. WIIUpout is a free, non-commercial fan port and adds no new
+license to the upstream code. The game data is not part of the repository; the
+data embedded in the release WUHB remains the property of its owners. wipEout
+is a trademark of its respective owner; this project is not affiliated with or
+endorsed by Sony, Psygnosis or Nintendo.
+
+## Links
+
+- Project site (EN): https://multicolor-rgb.github.io/WIIUPout/
+- Project site (PL): https://multicolor-rgb.github.io/WIIUPout/pl/
+- Releases: https://github.com/multicolor-rgb/WIIUPout/releases
+- Upstream: https://github.com/phoboslab/wipeout-rewrite
