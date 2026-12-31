@@ -136,102 +136,76 @@
     }));
   }
 
-  /* ── Gallery filters & lightbox ─────────────────────────────── */
-  const gallery = document.querySelector('.gallery');
-  if (gallery) {
-    const shots = Array.from(gallery.querySelectorAll('.shot'));
-    const filters = Array.from(document.querySelectorAll('.filter-btn'));
-    const count = document.querySelector('.filter-count');
-    gallery.classList.add('js-ready');
-    if (filters.length) filters[0].classList.add('js-ready');
-    document.querySelectorAll('.filter-bar').forEach((el) => el.classList.add('js-ready'));
+  /* ── Thematic galleries & shared lightbox ───────────────────── */
+  const shots = Array.from(document.querySelectorAll('.shot'));
+  const lightbox = document.querySelector('.lightbox');
+  if (shots.length && lightbox) {
+    const img = lightbox.querySelector('img');
+    const caption = lightbox.querySelector('.lb-caption');
+    const counter = lightbox.querySelector('.lb-counter');
+    const closeBtn = lightbox.querySelector('.lightbox-close');
+    const prevBtn = lightbox.querySelector('.lightbox-arrow.prev');
+    const nextBtn = lightbox.querySelector('.lightbox-arrow.next');
+    let current = 0;
+    let opener = null;
+    let active = false;
 
-    const visibleShots = () => shots.filter((s) => !s.classList.contains('is-hidden'));
-
-    filters.forEach((btn) => btn.addEventListener('click', () => {
-      const cat = btn.dataset.filter;
-      filters.forEach((f) => f.setAttribute('aria-pressed', String(f === btn)));
-      shots.forEach((s) => {
-        const match = cat === 'all' || (s.dataset.cat || '').split(' ').includes(cat);
-        s.classList.toggle('is-hidden', !match);
-      });
-      if (count) count.textContent = visibleShots().length + ' / ' + shots.length;
-    }));
-    if (count) count.textContent = shots.length + ' / ' + shots.length;
-
-    const lightbox = document.querySelector('.lightbox');
-    if (lightbox) {
-      const img = lightbox.querySelector('img');
-      const caption = lightbox.querySelector('.lb-caption');
-      const counter = lightbox.querySelector('.lb-counter');
-      const closeBtn = lightbox.querySelector('.lightbox-close');
-      const prevBtn = lightbox.querySelector('.lightbox-arrow.prev');
-      const nextBtn = lightbox.querySelector('.lightbox-arrow.next');
-      let current = 0;
-      let opener = null;
-      let active = false;
-
-      const show = (i) => {
-        const list = visibleShots();
-        if (!list.length) return;
-        current = (i + list.length) % list.length;
-        const shot = list[current];
-        const link = shot.querySelector('a');
-        const sourceImg = shot.querySelector('img');
-        const fig = shot.querySelector('figcaption');
-        img.src = sourceImg.src;
-        img.alt = sourceImg.alt;
-        caption.innerHTML = '';
-        if (fig) {
-          const tag = fig.querySelector('.tag');
-          if (tag) {
-            const badge = tag.cloneNode(true);
-            badge.className = 'shot-tag' + (tag.classList.contains('pl') ? ' pl' : '');
-            caption.appendChild(badge);
-          }
-          caption.appendChild(document.createTextNode(' ' + fig.textContent.replace(tag ? tag.textContent : '', '').trim()));
+    const show = (i) => {
+      current = (i + shots.length) % shots.length;
+      const shot = shots[current];
+      const sourceImg = shot.querySelector('img');
+      const fig = shot.querySelector('figcaption');
+      img.src = sourceImg.src;
+      img.alt = sourceImg.alt;
+      caption.innerHTML = '';
+      if (fig) {
+        const tag = fig.querySelector('.tag');
+        if (tag) {
+          const badge = tag.cloneNode(true);
+          badge.className = 'shot-tag' + (tag.classList.contains('pl') ? ' pl' : '');
+          caption.appendChild(badge);
         }
-        if (counter) counter.textContent = String(current + 1).padStart(2, '0') + ' / ' + String(list.length).padStart(2, '0');
-      };
+        caption.appendChild(document.createTextNode(' ' + fig.textContent.replace(tag ? tag.textContent : '', '').trim()));
+      }
+      if (counter) counter.textContent = String(current + 1).padStart(2, '0') + ' / ' + String(shots.length).padStart(2, '0');
+    };
 
-      const open = (shot, trigger) => {
-        const list = visibleShots();
-        const i = list.indexOf(shot);
-        if (i < 0) return;
-        opener = trigger;
-        active = true;
-        lightbox.hidden = false;
-        document.body.classList.add('lightbox-open');
-        show(i);
-        closeBtn.focus();
-      };
-      const close = () => {
-        active = false;
-        lightbox.hidden = true;
-        document.body.classList.remove('lightbox-open');
-        if (opener) opener.focus();
-      };
+    const open = (shot, trigger) => {
+      const i = shots.indexOf(shot);
+      if (i < 0) return;
+      opener = trigger;
+      active = true;
+      lightbox.hidden = false;
+      document.body.classList.add('lightbox-open');
+      show(i);
+      closeBtn.focus();
+    };
+    const close = () => {
+      active = false;
+      lightbox.hidden = true;
+      document.body.classList.remove('lightbox-open');
+      if (opener) opener.focus();
+    };
 
-      shots.forEach((shot) => {
-        const link = shot.querySelector('a');
-        if (!link) return;
-        link.addEventListener('click', (e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          e.preventDefault();
-          open(shot, link);
-        });
+    shots.forEach((shot) => {
+      const link = shot.querySelector('a');
+      if (!link) return;
+      link.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        open(shot, link);
       });
-      if (closeBtn) closeBtn.addEventListener('click', close);
-      if (prevBtn) prevBtn.addEventListener('click', () => show(current - 1));
-      if (nextBtn) nextBtn.addEventListener('click', () => show(current + 1));
-      lightbox.addEventListener('click', (e) => { if (e.target === lightbox) close(); });
-      document.addEventListener('keydown', (e) => {
-        if (!active) return;
-        if (e.key === 'Escape') close();
-        if (e.key === 'ArrowLeft') show(current - 1);
-        if (e.key === 'ArrowRight') show(current + 1);
-      });
-    }
+    });
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    if (prevBtn) prevBtn.addEventListener('click', () => show(current - 1));
+    if (nextBtn) nextBtn.addEventListener('click', () => show(current + 1));
+    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) close(); });
+    document.addEventListener('keydown', (e) => {
+      if (!active) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowLeft') show(current - 1);
+      if (e.key === 'ArrowRight') show(current + 1);
+    });
   }
 
   /* ── Expand / collapse all technical panels ─────────────────── */

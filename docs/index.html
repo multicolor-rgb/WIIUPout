@@ -91,16 +91,12 @@
       <div class="slider-shell">
         <div class="slider-topbar">
           <span><i class="live-dot"></i>AG-CAM // FEATURED FEED</span>
-          <span class="slider-counter">SLIDE <b>01</b> / 05</span>
+          <span class="slider-counter">SLIDE <b>01</b> / 04</span>
         </div>
         <div class="slider-viewport">
           <figure class="slide is-current">
             <img src="assets/bootscreen.webp" width="1280" height="720" alt="WIIUpout Wii U boot screen — anti-gravity racing splash art with a ship on the Neon-Kyoto circuit">
             <figcaption class="slide-caption"><span>Neo-Kyoto Circuit — TV &amp; GamePad splash art embedded in the WUHB package.</span><span class="slide-tag cyan">WUHB</span></figcaption>
-          </figure>
-          <figure class="slide">
-            <img src="assets/screenshots/01_title.webp" width="1280" height="720" loading="lazy" alt="WIIUpout">
-            <figcaption class="slide-caption"><span class="slide-tag">WII U</span></figcaption>
           </figure>
           <figure class="slide">
             <img src="assets/screenshots/07_race_pl.webp" width="1280" height="720" loading="lazy" alt="Race in Polish: HUD shows OKRĄŻENIE 0 z 3 and POZYCJA 8 on Altima VII">
@@ -124,10 +120,9 @@
         <div class="slider-footer">
           <div class="slider-thumbs" aria-label="Choose a slide">
             <button class="slider-thumb is-current" type="button" aria-label="Slide 1: boot screen" aria-current="true"><img src="assets/bootscreen.webp" alt="" loading="lazy"></button>
-            <button class="slider-thumb" type="button" aria-label="Slide 2: WIIUpout" aria-current="false"><img src="assets/screenshots/01_title.webp" alt="" loading="lazy"></button>
-            <button class="slider-thumb" type="button" aria-label="Slide 3: Polish race HUD" aria-current="false"><img src="assets/screenshots/07_race_pl.webp" alt="" loading="lazy"></button>
-            <button class="slider-thumb" type="button" aria-label="Slide 4: chase camera" aria-current="false"><img src="assets/screenshots/11_race_ship.webp" alt="" loading="lazy"></button>
-            <button class="slider-thumb" type="button" aria-label="Slide 5: rotating ship menu" aria-current="false"><img src="assets/screenshots/12_menu_ship.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 2: Polish race HUD" aria-current="false"><img src="assets/screenshots/07_race_pl.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 3: chase camera" aria-current="false"><img src="assets/screenshots/11_race_ship.webp" alt="" loading="lazy"></button>
+            <button class="slider-thumb" type="button" aria-label="Slide 4: rotating ship menu" aria-current="false"><img src="assets/screenshots/12_menu_ship.webp" alt="" loading="lazy"></button>
           </div>
         </div>
         <div class="slider-progress" aria-hidden="true"><i></i></div>
@@ -243,80 +238,116 @@
     </div>
   </section>
 
-  <!-- GALLERY -->
+  <!-- GALLERIES -->
   <section class="section section-alt" id="gallery">
     <div class="container">
       <div class="section-head">
         <div class="head-copy">
           <span class="kicker">02 // Visual archive</span>
           <h2>Running on Wii U</h2>
-          <p>Captured from WIIUpout running in Cemu with the TV output at 1280×720. Click any image to open it full size and browse with the arrow keys.</p>
+          <p>Captured from WIIUpout running in Cemu with the TV output at 1280×720. Three themed galleries — click any image to open it full size and browse with the arrow keys.</p>
         </div>
-        <span class="section-aside">FRAMES <b>14</b> // CAPTURE <b>1280×720</b></span>
+        <span class="section-aside">FRAMES <b>13</b> // CAPTURE <b>1280×720</b></span>
       </div>
+      <nav class="gallery-nav" aria-label="Gallery sections">
+        <span class="nav-kicker">ARCHIVE //</span>
+        <a href="#gallery-race">01 Race</a>
+        <a href="#gallery-menus">02 Menus</a>
+        <a href="#gallery-options">03 Options &amp; Screens</a>
+      </nav>
+    </div>
+  </section>
 
-      <div class="filter-bar">
-        <button class="filter-btn" type="button" data-filter="all" aria-pressed="true">All</button>
-        <button class="filter-btn" type="button" data-filter="race" aria-pressed="false">Race</button>
-        <button class="filter-btn" type="button" data-filter="menu" aria-pressed="false">Menus</button>
-        <button class="filter-btn" type="button" data-filter="options" aria-pressed="false">Options</button>
-        <button class="filter-btn" type="button" data-filter="pl" aria-pressed="false">Polski</button>
-        <span class="filter-count" aria-live="polite"></span>
+  <section class="gallery-block" id="gallery-race">
+    <div class="container">
+      <div class="section-head">
+        <div class="head-copy">
+          <span class="kicker">02.1 // On the track</span>
+          <h2>Race &amp; Cockpit</h2>
+          <p>Polish race HUD, AG Systems ship and the two available camera views.</p>
+        </div>
+        <span class="section-aside">FRAMES <b>02</b></span>
       </div>
-
       <div class="gallery">
-        <figure class="shot featured" data-cat="menu boot">
-          <a href="assets/bootscreen.webp"><img src="assets/bootscreen.webp" width="1280" height="720" loading="lazy" alt="WIIUpout Wii U boot screen splash art with a ship racing through Neon-Kyoto"></a>
-          <figcaption><span class="tag">EN</span> Wii U boot screen — the TV/GamePad splash art embedded in the WUHB package.</figcaption>
-        </figure>
-        <figure class="shot" data-cat="menu">
-          <a href="assets/screenshots/01_title.webp"><img src="assets/screenshots/01_title.webp" width="1280" height="720" loading="lazy" alt="WIIUpout"></a>
-        </figure>
-        <figure class="shot" data-cat="menu">
-          <a href="assets/screenshots/02_main_menu.webp"><img src="assets/screenshots/02_main_menu.webp" width="1280" height="720" loading="lazy" alt="Main menu with Start Game, Options and Quit"></a>
-          <figcaption><span class="tag">EN</span> Main menu — Start Game, Options, Quit.</figcaption>
-        </figure>
-        <figure class="shot featured" data-cat="race pl">
+        <figure class="shot featured">
           <a href="assets/screenshots/07_race_pl.webp"><img src="assets/screenshots/07_race_pl.webp" width="1280" height="720" loading="lazy" alt="Race in Polish: HUD shows OKRĄŻENIE 0 z 3 and POZYCJA 8 on Altima VII"></a>
           <figcaption><span class="tag pl">PL</span> Race HUD in Polish — Altima VII, AG Systems, Venom class.</figcaption>
         </figure>
-        <figure class="shot" data-cat="race">
+        <figure class="shot">
           <a href="assets/screenshots/11_race_ship.webp"><img src="assets/screenshots/11_race_ship.webp" width="1280" height="720" loading="lazy" alt="External race camera with the AG Systems ship visible on the track"></a>
           <figcaption><span class="tag">EN</span> External race camera — the player's AG Systems ship on the track. Minus / View switches between cockpit and chase view.</figcaption>
         </figure>
-        <figure class="shot" data-cat="menu race">
+      </div>
+    </div>
+  </section>
+
+  <section class="gallery-block" id="gallery-menus">
+    <div class="container">
+      <div class="section-head">
+        <div class="head-copy">
+          <span class="kicker">02.2 // Presentation</span>
+          <h2>Boot Screen &amp; Menus</h2>
+          <p>TV/GamePad splash art, main menus in both languages and the live-rendered ship model.</p>
+        </div>
+        <span class="section-aside">FRAMES <b>04</b></span>
+      </div>
+      <div class="gallery">
+        <figure class="shot featured">
+          <a href="assets/bootscreen.webp"><img src="assets/bootscreen.webp" width="1280" height="720" loading="lazy" alt="WIIUpout Wii U boot screen splash art with a ship racing through Neon-Kyoto"></a>
+          <figcaption><span class="tag">EN</span> Wii U boot screen — the TV/GamePad splash art embedded in the WUHB package.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/02_main_menu.webp"><img src="assets/screenshots/02_main_menu.webp" width="1280" height="720" loading="lazy" alt="Main menu with Start Game, Options and Quit"></a>
+          <figcaption><span class="tag">EN</span> Main menu — Start Game, Options, Quit.</figcaption>
+        </figure>
+        <figure class="shot featured">
           <a href="assets/screenshots/12_menu_ship.webp"><img src="assets/screenshots/12_menu_ship.webp" width="1280" height="720" loading="lazy" alt="Main menu with a large rotating ship model behind the options"></a>
           <figcaption><span class="tag">EN</span> Main menu with the rotating ship model, rendered live by the software renderer.</figcaption>
         </figure>
-        <figure class="shot featured" data-cat="options pl">
-          <a href="assets/screenshots/05_opcje_pl.webp"><img src="assets/screenshots/05_opcje_pl.webp" width="1280" height="720" loading="lazy" alt="Polish options page with Język, Sterowanie, Obraz, Dźwięk, Ekran, Żyroskop and Wibracje"></a>
-          <figcaption><span class="tag pl">PL</span> OPTIONS in Polish: JĘZYK, STEROWANIE, OBRAZ, DŹWIĘK, NAJLEPSZE CZASY, EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
-        </figure>
-        <figure class="shot" data-cat="options">
-          <a href="assets/screenshots/03_display.webp"><img src="assets/screenshots/03_display.webp" width="1280" height="720" loading="lazy" alt="DISPLAY page: Screen Mode Mirror, Render Resolution 400x225, Details High"></a>
-          <figcaption><span class="tag">EN</span> OPTIONS → DISPLAY: screen mode, render resolution and details.</figcaption>
-        </figure>
-        <figure class="shot" data-cat="options">
-          <a href="assets/screenshots/04_gyro.webp"><img src="assets/screenshots/04_gyro.webp" width="1280" height="720" loading="lazy" alt="GYRO page: Gyro Steering Off, Sensitivity 3, Invert Axis Off, Recenter Gyro"></a>
-          <figcaption><span class="tag">EN</span> OPTIONS → GYRO: steering mode, sensitivity, axis and recenter.</figcaption>
-        </figure>
-        <figure class="shot" data-cat="menu pl">
+        <figure class="shot">
           <a href="assets/screenshots/06_menu_pl.webp"><img src="assets/screenshots/06_menu_pl.webp" width="1280" height="720" loading="lazy" alt="Polish main menu: Rozpocznij wyścig, Opcje, Wyjdź"></a>
           <figcaption><span class="tag pl">PL</span> Polish main menu — ROZPOCZNIJ WYŚCIG / OPCJE / WYJDŹ.</figcaption>
         </figure>
-        <figure class="shot" data-cat="options pl">
+      </div>
+    </div>
+  </section>
+
+  <section class="gallery-block" id="gallery-options">
+    <div class="container">
+      <div class="section-head">
+        <div class="head-copy">
+          <span class="kicker">02.3 // Configuration</span>
+          <h2>Options &amp; Dual Screen</h2>
+          <p>Language, display, gyro, vibration, pause menus and clean-screen modes.</p>
+        </div>
+        <span class="section-aside">FRAMES <b>07</b></span>
+      </div>
+      <div class="gallery">
+        <figure class="shot featured">
+          <a href="assets/screenshots/05_opcje_pl.webp"><img src="assets/screenshots/05_opcje_pl.webp" width="1280" height="720" loading="lazy" alt="Polish options page with Język, Sterowanie, Obraz, Dźwięk, Ekran, Żyroskop and Wibracje"></a>
+          <figcaption><span class="tag pl">PL</span> OPTIONS in Polish: JĘZYK, STEROWANIE, OBRAZ, DŹWIĘK, NAJLEPSZE CZASY, EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/03_display.webp"><img src="assets/screenshots/03_display.webp" width="1280" height="720" loading="lazy" alt="DISPLAY page: Screen Mode Mirror, Render Resolution 400x225, Details High"></a>
+          <figcaption><span class="tag">EN</span> OPTIONS → DISPLAY: screen mode, render resolution and details.</figcaption>
+        </figure>
+        <figure class="shot">
+          <a href="assets/screenshots/04_gyro.webp"><img src="assets/screenshots/04_gyro.webp" width="1280" height="720" loading="lazy" alt="GYRO page: Gyro Steering Off, Sensitivity 3, Invert Axis Off, Recenter Gyro"></a>
+          <figcaption><span class="tag">EN</span> OPTIONS → GYRO: steering mode, sensitivity, axis and recenter.</figcaption>
+        </figure>
+        <figure class="shot">
           <a href="assets/screenshots/08_pause_pl.webp"><img src="assets/screenshots/08_pause_pl.webp" width="1280" height="720" loading="lazy" alt="Polish pause menu with Kontynuuj, Restart, Wyjdź, Muzyka, Ekran, Żyroskop, Wibracje"></a>
           <figcaption><span class="tag pl">PL</span> Pause menu with the Wii U entries: EKRAN, ŻYROSKOP, WIBRACJE.</figcaption>
         </figure>
-        <figure class="shot" data-cat="options pl">
+        <figure class="shot">
           <a href="assets/screenshots/09_display_pause_pl.webp"><img src="assets/screenshots/09_display_pause_pl.webp" width="1280" height="720" loading="lazy" alt="Pause display page in Polish showing Tryb ekranu Lustro, Rozdzielczość 400x225, Szczegóły Wysokie"></a>
           <figcaption><span class="tag pl">PL</span> Pause → EKRAN: TRYB EKRANU, ROZDZIELCZOŚĆ and SZCZEGÓŁY.</figcaption>
         </figure>
-        <figure class="shot" data-cat="options pl">
+        <figure class="shot featured">
           <a href="assets/screenshots/10_clean_tv_pl.webp"><img src="assets/screenshots/10_clean_tv_pl.webp" width="1280" height="720" loading="lazy" alt="Pause display page in Polish with Tryb ekranu set to Czysty TV"></a>
           <figcaption><span class="tag pl">PL</span> Screen mode switched to CZYSTY TV — the scene stays clean in pause as well.</figcaption>
         </figure>
-        <figure class="shot" data-cat="options">
+        <figure class="shot">
           <a href="assets/screenshots/13_pause_gamepad.webp"><img src="assets/screenshots/13_pause_gamepad.webp" width="1280" height="720" loading="lazy" alt="Pause menu in English with GAMEPAD and SCREENSHOT entries added in v1.1.0"></a>
           <figcaption><span class="tag">EN</span> Pause menu in v1.1.0 — the new GAMEPAD page and SCREENSHOT entry sit alongside DISPLAY, GYRO and VIBRATION.</figcaption>
         </figure>
