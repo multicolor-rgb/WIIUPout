@@ -109,15 +109,26 @@ wyższe ustawienia są świadomym kompromisem jakości i FPS na Espresso.
 `PERFORMANCE MODE` (`TRYB WYDAJNOŚCI`: `OFF` / `ON`, pierwsza pozycja na
 stronie `DISPLAY`) to preset tylko dla TV. Po włączeniu pełna klatka trafia
 wyłącznie na TV, ekran GamePada jest wyłączony, a cały narzut drugiego ekranu
-znika: tekstury strumieniowe GamePada nie są alokowane, migawka czystej sceny
-nie jest kopiowana, a obraz nie jest dublowany. GamePad nadal działa jako
-kontroler (drążki, przyciski, żyroskop i wibracje). Tryb nie obniża
-rozdzielczości ani szczegółów; zapisany `SCREEN MODE` zostaje bez zmian i
-wraca po wyłączeniu presetu.
+na klatkę znika: migawka czystej sceny nie jest kopiowana, a obraz nie jest
+dublowany. GamePad nadal działa jako kontroler (drążki, przyciski, żyroskop i
+wibracje). Tryb nie obniża rozdzielczości ani szczegółów; zapisany
+`SCREEN MODE` zostaje bez zmian i wraca po wyłączeniu presetu.
 
 Także poza trybem wydajności migawka czystej sceny jest robiona tylko w
-`CLEAN TV` / `CLEAN PAD`, a lustrzane drugie wyjście FULL jest zasilane
-bezpośrednio z zablokowanego bufora głównego, bez kopiowania całej klatki.
+`CLEAN TV` / `CLEAN PAD` i jest pomijana, gdy aktywne jest menu pauzy/wyników,
+a lustrzane drugie wyjście FULL jest zasilane bezpośrednio z zablokowanego
+bufora głównego, bez kopiowania całej klatki.
+
+### Zmiana ustawień i tekstur bez przycięć w menu
+
+- Przełączniki opcji tylko oznaczają `wiiu_settings.dat` jako zmieniony. Plik
+  jest zapisywany raz, po 0,75 s bez kolejnych zmian oraz przy przejściu w tło
+  i wyjściu, zamiast blokować na zapisie SD przy każdym naciśnięciu.
+- Tekstury strumieniowe są alokowane raz, w maksymalnym rozmiarze 800×450.
+  Zmiana rozdzielczości renderowania zmienia tylko blokowany/aktualizowany
+  pod-prostokąt i prostokąt źródłowy prezentacji, więc nie niszczy ani nie
+  tworzy ponownie tekstur GPU. Performance mode również przełącza tylko
+  ścieżki wyjścia.
 
 ### Sterowanie żyroskopem
 
@@ -374,9 +385,12 @@ Szczegółowa, ilustrowana lista jest na
   spanów, 16-bitowa głębia fixed-point, reciprocal oparty o `fres`, affine'owe
   blity 2D i niebo rysowane na końcu tylko w pustych pikselach głębi.
 - **Tryb wydajności i narzut drugiego ekranu**: preset tylko dla TV, który
-  pomija tekstury GamePada, migawki czystej sceny i kopie lustra; migawka
-  czystej sceny jest robiona tylko w trybach CLEAN, a lustrzane wyjście czyta
-  bezpośrednio z zablokowanego bufora.
+  pomija migawki czystej sceny i kopie lustra; migawka czystej sceny jest
+  robiona tylko w trybach CLEAN poza menu, a lustrzane wyjście czyta
+  bezpośrednio z zablokowanego bufora. Tekstury strumieniowe w maksymalnym
+  rozmiarze i blokowanie/aktualizacja pod-prostokąta usuwają realokacje przy
+  zmianie rozdzielczości/trybu wydajności, a zapis ustawień jest odkładany
+  zamiast uderzać w kartę SD przy każdym przełączniku.
 - **Sterowanie żyroskopem**: OFF / HYBRID / GYRO ONLY, czułość, odwracanie osi,
   recenter na L3.
 - **Wibracje GamePada**: opcjonalne wibracje przy uderzeniach, zderzeniach,

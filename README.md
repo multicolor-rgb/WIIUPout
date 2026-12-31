@@ -108,15 +108,26 @@ higher settings are a deliberate quality/FPS trade-off on the Espresso.
 
 `PERFORMANCE MODE` (`OFF` / `ON`, first entry on the `DISPLAY` page) is a
 TV-only preset. When enabled it forces the full frame onto the TV, turns the
-GamePad screen off and removes all second-screen work: no GamePad streaming
-textures are allocated, no clean-scene snapshot is copied and no mirror copy is
-made. The GamePad can still be used as a controller (sticks, buttons, gyro and
-rumble). Performance mode does not lower the resolution or details; the saved
-`SCREEN MODE` is left untouched and comes back when the preset is switched off.
+GamePad screen off and removes all per-frame second-screen work: no clean-scene
+snapshot is copied and no mirror copy is made. The GamePad can still be used as
+a controller (sticks, buttons, gyro and rumble). Performance mode does not
+lower the resolution or details; the saved `SCREEN MODE` is left untouched and
+comes back when the preset is switched off.
 
 Even outside performance mode, the clean-scene copy is only made in `CLEAN TV`
-/ `CLEAN PAD`, and a mirrored second FULL output is fed directly from the
-locked primary buffer instead of first copying the whole frame.
+/ `CLEAN PAD` and is skipped while a pause/results menu overlay is active, and
+a mirrored second FULL output is fed directly from the locked primary buffer
+instead of first copying the whole frame.
+
+### Settings and texture changes without menu hitches
+
+- Option toggles only mark `wiiu_settings.dat` dirty. The file is written once
+  after 0.75 s without further changes and on background/exit, instead of
+  blocking on an SD card write for every keypress.
+- Streaming textures are allocated once at the maximum 800×450 size. Changing
+  the render resolution only changes the locked/updated sub-rect and the source
+  rect used for presentation, so switching resolution never destroys or
+  recreates GPU textures. Performance mode also toggles output paths only.
 
 ### Gyro steering
 
@@ -368,9 +379,11 @@ A detailed, illustrated list is on the [project site](https://multicolor-rgb.git
   fixed-point depth, `fres`-based reciprocal, affine 2D blits and a late
   depth-clear-only sky pass.
 - **Performance mode and second-screen overhead**: TV-only preset that skips
-  GamePad textures, clean-frame snapshots and mirror copies; clean snapshots
-  are only taken in CLEAN modes and mirrored output reads the locked buffer
-  directly.
+  clean-frame snapshots and mirror copies; clean snapshots are only taken in
+  CLEAN modes outside overlays and mirrored output reads the locked buffer
+  directly. Max-size streaming textures plus sub-rect locking/updating remove
+  texture reallocations on resolution/performance changes, and settings writes
+  are debounced instead of hitting the SD card on every toggle.
 - **Gyro steering**: OFF / HYBRID / GYRO ONLY, sensitivity, axis inversion,
   recenter on L3.
 - **GamePad rumble**: optional vibration for impacts, collisions, weapons and

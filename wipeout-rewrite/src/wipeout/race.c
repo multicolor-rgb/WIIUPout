@@ -138,8 +138,8 @@ void race_update(void) {
 	// At this point all 3D geometry has been flushed and no 2D HUD has been
 	// drawn yet: this is the clean scene for CLEAN TV / CLEAN PAD outputs.
 	// Menus are mirrored temporarily so every active output stays usable.
-	platform_capture_clean_frame();
 	platform_set_overlay_active(active_menu != NULL);
+	platform_capture_clean_frame();
 #endif
 
 	if (g.is_attract_mode && !active_menu) {
